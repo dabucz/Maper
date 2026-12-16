@@ -3,6 +3,7 @@ import mapboxgl from 'mapbox-gl'
 import 'mapbox-gl/dist/mapbox-gl.css'
 import { PLACES, TOKEN, type Place } from '../places'
 import type { LightPreset } from '../App'
+import { installGestures } from '../mapGestures'
 
 mapboxgl.accessToken = TOKEN
 
@@ -64,6 +65,7 @@ export default function MapView({ selected, light, onReady, onSelect }: Props) {
     })
     mapRef.current = map
     map.addControl(new mapboxgl.AttributionControl({ compact: true }), 'bottom-right')
+    const removeGestures = installGestures(map)
 
     map.on('style.load', () => {
       handlers.current.onReady(map)
@@ -94,6 +96,7 @@ export default function MapView({ selected, light, onReady, onSelect }: Props) {
     })
 
     return () => {
+      removeGestures()
       map.remove()
       mapRef.current = null
       pins.current.clear()
