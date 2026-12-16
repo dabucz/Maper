@@ -14,8 +14,10 @@ cp .env.example .env.local   # put your Mapbox public token in it
 bun run dev                  # http://localhost:5180
 ```
 
-## Deploy (Cloudflare Pages)
+## Deploy
 
-- Build command: `bun run build`
-- Output directory: `dist`
-- Environment variable: `VITE_MAPBOX_TOKEN` = your Mapbox public token (`pk.…`)
+Runs as the Cloudflare Worker `maper` (static assets) on https://map.femboyhub.me.
+
+```sh
+bun run deploy   # builds with the token from .env.local, then wrangler deploy
+```
