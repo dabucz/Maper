@@ -1,26 +1,35 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Glass, Icon } from './Glass'
-import type { Place } from '../places'
+import { CATEGORY_LIST, distanceKm, formatDistance, type Place } from '../places'
 
-const CHIPS = [
-  { label: 'Restaurants', icon: 'restaurant' },
-  { label: 'Coffee', icon: 'local_cafe' },
-  { label: 'Parks', icon: 'park' },
-  { label: 'Hotels', icon: 'hotel' },
-  { label: 'Gas', icon: 'local_gas_station' },
-]
+type Props = {
+  places: Place[]
+  origin: () => [number, number] | null
+  filter: string | null
+  onFilter: (id: string | null) => void
+  onPick: (p: Place) => void
+}
 
-export function SearchPill({ places, onPick }: { places: Place[]; onPick: (p: Place) => void }) {
+export function SearchPill({ places, origin, filter, onFilter, onPick }: Props) {
   const [q, setQ] = useState('')
-  const [focused, setFocused] = useState(false)
-  const [chip, setChip] = useState<string | null>(null)
+  const [open, setOpen] = useState(false)
+  const [active, setActive] = useState(0)
+  const [center, setCenter] = useState<[number, number] | null>(null)
   const input = useRef<HTMLInputElement>(null)
+  const wrap = useRef<HTMLDivElement>(null)
 
   const results = useMemo(() => {
     const s = q.trim().toLowerCase()
-    if (!s) return places
-    return places.filter((p) => `${p.name} ${p.category} ${p.neighborhood}`.toLowerCase().includes(s))
-  }, [q, places])
+    const list = places.filter(
+      (p) =>
+        (!filter || p.category.id === filter) &&
+        (!s || `${p.name} ${p.category.label}`.toLowerCase().includes(s)),
+    )
+    if (center) list.sort((a, b) => distanceKm(center, a.lngLat) - distanceKm(center, b.lngLat))
+    return list
+  }, [q, places, filter, center])
+
+  useEffect(() => setActive(0), [q, filter])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -29,21 +38,32 @@ export function SearchPill({ places, onPick }: { places: Place[]; onPick: (p: Pl
         input.current?.focus()
       }
     }
+    const onDown = (e: PointerEvent) => {
+      if (!wrap.current?.contains(e.target as Node)) setOpen(false)
+    }
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    window.addEventListener('pointerdown', onDown)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('pointerdown', onDown)
+    }
   }, [])
+
+  const show = () => {
+    setCenter(origin())
+    setOpen(true)
+  }
 
   const pick = (p: Place) => {
     onPick(p)
     setQ('')
+    setOpen(false)
     input.current?.blur()
   }
 
-  const showResults = focused
-
   return (
-    <div className="search-wrap float float--tl">
-      <Glass className="search" bezel={20} refraction={44}>
+    <div className="search-wrap float float--tl" ref={wrap}>
+      <Glass className={`search ${open ? 'is-open' : ''}`} bezel={20} refraction={44}>
         <div className="search-row">
           <span className="brand" aria-hidden="true">
             <svg viewBox="0 0 24 24" width="22" height="22">
@@ -60,15 +80,29 @@ export function SearchPill({ places, onPick }: { places: Place[]; onPick: (p: Pl
           <input
             ref={input}
             value={q}
-            placeholder="Search Maper"
-            onChange={(e) => setQ(e.target.value)}
-            onFocus={() => setFocused(true)}
-            onBlur={() => setTimeout(() => setFocused(false), 120)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && results[0]) pick(results[0])
-              if (e.key === 'Escape') input.current?.blur()
+            placeholder="Search your places"
+            onChange={(e) => {
+              setQ(e.target.value)
+              if (!open) show()
             }}
-            aria-label="Search Maper"
+            onFocus={show}
+            onKeyDown={(e) => {
+              if (e.key === 'ArrowDown') {
+                e.preventDefault()
+                setActive((i) => Math.min(i + 1, results.length - 1))
+              } else if (e.key === 'ArrowUp') {
+                e.preventDefault()
+                setActive((i) => Math.max(i - 1, 0))
+              } else if (e.key === 'Enter' && results[active]) pick(results[active])
+              else if (e.key === 'Escape') {
+                setOpen(false)
+                input.current?.blur()
+              }
+            }}
+            aria-label="Search your places"
+            aria-expanded={open}
+            aria-controls="search-results"
+            role="combobox"
           />
           {q ? (
             <button className="icon-btn sm" onClick={() => setQ('')} aria-label="Clear">
@@ -78,37 +112,55 @@ export function SearchPill({ places, onPick }: { places: Place[]; onPick: (p: Pl
             <kbd className="kbd">⌘K</kbd>
           )}
         </div>
-        <div className="chips" role="toolbar" aria-label="Categories">
-          {CHIPS.map((c) => (
+
+        <div className="chips" role="toolbar" aria-label="Filter by category">
+          {CATEGORY_LIST.map((c) => (
             <button
-              key={c.label}
-              className={`chip ${chip === c.label ? 'is-on' : ''}`}
-              onClick={() => setChip((v) => (v === c.label ? null : c.label))}
+              key={c.id}
+              className={`chip ${filter === c.id ? 'is-on' : ''}`}
+              onClick={() => onFilter(filter === c.id ? null : c.id)}
+              aria-pressed={filter === c.id}
             >
-              <Icon name={chip === c.label ? 'check' : c.icon} />
+              <Icon name={filter === c.id ? 'check' : c.icon} />
               {c.label}
             </button>
           ))}
         </div>
-      </Glass>
 
-      <Glass className={`suggest ${showResults ? 'is-open' : ''}`} bezel={18} refraction={36}>
-        <div className="suggest-head">{q ? 'Results' : 'Nearby'}</div>
-        {results.length === 0 && <div className="suggest-empty">No places match “{q}”</div>}
-        {results.map((p, i) => (
-          <button key={p.id} className="suggest-item" style={{ ['--i' as string]: i }} onMouseDown={() => pick(p)}>
-            <span className="suggest-icon">
-              <Icon name={p.icon} fill />
-            </span>
-            <span className="suggest-text">
-              <strong>{p.name}</strong>
-              <small>
-                {p.category} · {p.neighborhood}
-              </small>
-            </span>
-            <Icon name="north_west" className="suggest-go" />
-          </button>
-        ))}
+        {/* Results grow out of the same glass surface (no separate dropdown). */}
+        <div className="search-results" aria-hidden={!open} inert={!open}>
+          <div>
+            <div className="search-results-inner" id="search-results" role="listbox">
+              <div className="suggest-head">
+                {q ? `${results.length} result${results.length === 1 ? '' : 's'}` : center ? 'Nearby' : 'Your places'}
+              </div>
+              {results.length === 0 && <div className="suggest-empty">No places match “{q}”</div>}
+              {results.map((p, i) => (
+                <button
+                  key={p.id}
+                  role="option"
+                  aria-selected={i === active}
+                  className={`suggest-item ${i === active ? 'is-active' : ''}`}
+                  style={{ ['--i' as string]: Math.min(i, 10), ['--c' as string]: p.color }}
+                  onMouseEnter={() => setActive(i)}
+                  onClick={() => pick(p)}
+                >
+                  <span className="suggest-icon">
+                    <Icon name={p.category.icon} fill />
+                  </span>
+                  <span className="suggest-text">
+                    <strong>{p.name}</strong>
+                    <small>
+                      {p.category.label}
+                      {center && ` · ${formatDistance(distanceKm(center, p.lngLat))}`}
+                    </small>
+                  </span>
+                  <Icon name="north_west" className="suggest-go" />
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
       </Glass>
     </div>
   )

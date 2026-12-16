@@ -1,0 +1,283 @@
+{
+  "source": {
+    "type": "google-earth",
+    "title": "Kopie dokumentu Untitled map",
+    "url": "https://earth.google.com/earth/d/1yLkpq34qboh1lrYXbkBv8GnQ26ScoJUH"
+  },
+  "waypoints": [
+    {
+      "id": "04e1f35b3543b5ac181e",
+      "name": "Značka místa bez názvu",
+      "lngLat": [
+        -67.9843278,
+        3.4779822
+      ],
+      "elevation": 222,
+      "color": "#ab47bc",
+      "camera": {
+        "lngLat": [
+          -67.9842823,
+          3.4781428
+        ],
+        "range": 330.5,
+        "heading": 24.36,
+        "tilt": 0
+      }
+    },
+    {
+      "id": "03783377e543b5ad3c6c",
+      "name": "Alto Toroni",
+      "lngLat": [
+        -68.6966666,
+        -19.7533333
+      ],
+      "elevation": null,
+      "color": "#fbc02d",
+      "camera": {
+        "lngLat": [
+          -68.6966666,
+          -19.7533329
+        ],
+        "range": 5295.8,
+        "heading": 0.0,
+        "tilt": 0
+      },
+      "google": {
+        "cid": "422983592303448833",
+        "kg": "/g/11bxf0bk_p"
+      }
+    },
+    {
+      "id": "0392bf640643b5ae8afe",
+      "name": "husta geologie afrika",
+      "lngLat": [
+        5.8909446,
+        22.8776917
+      ],
+      "elevation": 1776,
+      "color": "#303f9f",
+      "camera": {
+        "lngLat": [
+          5.8961233,
+          22.8760544
+        ],
+        "range": 7564.5,
+        "heading": 3.42,
+        "tilt": 0
+      }
+    },
+    {
+      "id": "0992ebef4943b5af2d60",
+      "name": "geologie",
+      "lngLat": [
+        5.8551903,
+        22.8851535
+      ],
+      "elevation": 1536,
+      "color": "#42a5f5",
+      "camera": {
+        "lngLat": [
+          5.854975,
+          22.8851468
+        ],
+        "range": 298.3,
+        "heading": 3.42,
+        "tilt": 0
+      }
+    },
+    {
+      "id": "0e85129fe543b5b0d486",
+      "name": "idk cool viewpoint",
+      "lngLat": [
+        5.8984448,
+        22.9441257
+      ],
+      "elevation": 1402,
+      "color": "#66bb6a",
+      "camera": {
+        "lngLat": [
+          5.8975141,
+          22.9443217
+        ],
+        "range": 2326.5,
+        "heading": 3.42,
+        "tilt": 0
+      }
+    },
+    {
+      "id": "0e7316dd5143b5b17c3f",
+      "name": "multi pitch afrika",
+      "lngLat": [
+        5.6998299,
+        23.0332181
+      ],
+      "elevation": 2052,
+      "color": "#f57c00",
+      "camera": {
+        "lngLat": [
+          5.6999723,
+          23.0318581
+        ],
+        "range": 1904.2,
+        "heading": 3.42,
+        "tilt": 0
+      }
+    },
+    {
+      "id": "0feb50ed8c43b5b731e4",
+      "name": "boulder afrika ahh",
+      "lngLat": [
+        5.5304329,
+        23.289021
+      ],
+      "elevation": 2766,
+      "color": "#f57c00",
+      "camera": {
+        "lngLat": [
+          5.5210689,
+          23.3096814
+        ],
+        "range": 6095.8,
+        "heading": -30.81,
+        "tilt": 58.0
+      }
+    },
+    {
+      "id": "060c89fe3043b5b7d251",
+      "name": "cerna dira",
+      "lngLat": [
+        8.6602922,
+        28.15023
+      ],
+      "elevation": 480,
+      "color": "#ab47bc",
+      "camera": {
+        "lngLat": [
+          8.6589721,
+          28.1512078
+        ],
+        "range": 1270.7,
+        "heading": -28.96,
+        "tilt": 57.83
+      }
+    },
+    {
+      "id": "0a1ee1a13a43b5b9abff",
+      "name": "zemne si zasla na ocni",
+      "lngLat": [
+        -11.3953165,
+        21.1074107
+      ],
+      "elevation": 427,
+      "color": "#ab47bc",
+      "camera": {
+        "lngLat": [
+          -11.4957105,
+          21.2209777
+        ],
+        "range": 92582.0,
+        "heading": 0.0,
+        "tilt": 0
+      }
+    },
+    {
+      "id": "048be878b343b5bd0ac3",
+      "name": "v pici ale hezky pici afrika",
+      "lngLat": [
+        11.3328454,
+        -1.0360594
+      ],
+      "elevation": 491,
+      "color": "#ab47bc",
+      "camera": {
+        "lngLat": [
+          11.3329847,
+          -1.035839
+        ],
+        "range": 668.3,
+        "heading": 14.07,
+        "tilt": 0
+      }
+    },
+    {
+      "id": "00aa90424943b5c02194",
+      "name": "Maco",
+      "lngLat": [
+        -66.5436081,
+        4.6083962
+      ],
+      "elevation": null,
+      "color": "#ab47bc",
+      "camera": {
+        "lngLat": [
+          -66.5436081,
+          4.6083962
+        ],
+        "range": 1052.7,
+        "heading": 0.0,
+        "tilt": 0
+      },
+      "google": {
+        "cid": "8331327215058933667",
+        "kg": "/g/11pttnxnx6"
+      }
+    },
+    {
+      "id": "04c4451e6643b5c7a308",
+      "name": "ugabuga vesnice",
+      "lngLat": [
+        -66.3854932,
+        5.2543627
+      ],
+      "elevation": 127,
+      "color": "#d32f2f",
+      "camera": {
+        "lngLat": [
+          -66.385899,
+          5.2544141
+        ],
+        "range": 454.9,
+        "heading": 59.78,
+        "tilt": 0
+      }
+    },
+    {
+      "id": "01e80778b543b5c7e880",
+      "name": "ugabuga vesnice 2",
+      "lngLat": [
+        -66.3951211,
+        5.2385584
+      ],
+      "elevation": 124,
+      "color": "#d32f2f",
+      "camera": {
+        "lngLat": [
+          -66.3950592,
+          5.2387017
+        ],
+        "range": 370.3,
+        "heading": 59.78,
+        "tilt": 0
+      }
+    },
+    {
+      "id": "07ca4b3e3e43b5c94636",
+      "name": "hora",
+      "lngLat": [
+        16.4700998,
+        21.0397553
+      ],
+      "elevation": 3170,
+      "color": "#f57c00",
+      "camera": {
+        "lngLat": [
+          16.4688533,
+          21.0276507
+        ],
+        "range": 12689.3,
+        "heading": 0.0,
+        "tilt": 10.87
+      }
+    }
+  ]
+}

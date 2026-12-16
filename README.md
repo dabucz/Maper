@@ -4,7 +4,10 @@ An online map. Mapbox GL JS (Standard style, 3D, light presets) + React + Vite, 
 
 - Default: full-bleed map with floating glass pills (search + categories, account, light preset, map controls).
 - Opening a place: the map shrinks into a rounded card and a details panel slides in from the left (bottom sheet on mobile).
-- Deep link: `/?place=lake-union-park`.
+- Places come from a Google Earth project (`src/data/waypoints.json`): name, position, elevation, pin colour and the saved Earth camera view, which Maper recreates when you open a place.
+- Map / Satellite (globe + 3D terrain) via the Layers button; dawn/day/dusk/night light presets.
+- Gestures: Shift+drag orbits in 3D, ⌘+drag box-zooms.
+- Deep link: `/?place=<id>`.
 
 ## Develop
 

@@ -1,6 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "maper",
+  "account_id": "c47ae58682ad3554219b9bae9de96a61",
   "compatibility_date": "2026-12-01",
   "assets": {
     "directory": "./dist",

@@ -115,9 +115,26 @@ export function useLiquidGlass(ref: RefObject<HTMLElement | null>, opts: Opts = 
       el.classList.add('refract')
     }
     update()
-    const ro = new ResizeObserver(update)
+    // Surfaces that animate their size (search results unfolding) would rebuild the map every frame;
+    // throttle to one rebuild per 150ms plus a trailing one when resizing settles.
+    let timer: number | undefined
+    let lastRun = 0
+    const schedule = () => {
+      const wait = 150 - (performance.now() - lastRun)
+      window.clearTimeout(timer)
+      if (wait <= 0) {
+        lastRun = performance.now()
+        update()
+      }
+      timer = window.setTimeout(() => {
+        lastRun = performance.now()
+        update()
+      }, Math.max(wait, 160))
+    }
+    const ro = new ResizeObserver(schedule)
     ro.observe(el)
     return () => {
+      window.clearTimeout(timer)
       ro.disconnect()
       filter.remove()
       el.style.removeProperty('backdrop-filter')

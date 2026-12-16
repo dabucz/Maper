@@ -1,10 +1,29 @@
 import { useEffect, useRef, useState } from 'react'
 import mapboxgl from 'mapbox-gl'
 import { Glass, Icon } from './Glass'
-import type { LightPreset } from '../App'
+import type { LightPreset, MapType } from '../App'
+import { staticImage, type Place } from '../places'
 
-export function TopActions({ map, onToast }: { map: mapboxgl.Map | null; onToast: (m: string) => void }) {
+const MAP_TYPES: { id: MapType; label: string; style: string }[] = [
+  { id: 'satellite', label: 'Satellite', style: 'mapbox/satellite-streets-v12' },
+  { id: 'map', label: 'Map', style: 'mapbox/standard' },
+]
+
+type TopProps = {
+  map: mapboxgl.Map | null
+  onToast: (m: string) => void
+  mapType: MapType
+  onMapType: (t: MapType) => void
+  terrain: boolean
+  onTerrain: (on: boolean) => void
+  focus: Place
+}
+
+export function TopActions({ map, onToast, mapType, onMapType, terrain, onTerrain, focus }: TopProps) {
   const [is3d, setIs3d] = useState(true)
+  const [layersOpen, setLayersOpen] = useState(false)
+  const wrap = useRef<HTMLDivElement>(null)
+
   useEffect(() => {
     if (!map) return
     const sync = () => setIs3d(map.getPitch() > 8)
@@ -14,24 +33,70 @@ export function TopActions({ map, onToast }: { map: mapboxgl.Map | null; onToast
     }
   }, [map])
 
+  useEffect(() => {
+    if (!layersOpen) return
+    const close = (e: Event) => {
+      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !wrap.current?.contains(e.target as Node)) setLayersOpen(false)
+    }
+    window.addEventListener('pointerdown', close)
+    window.addEventListener('keydown', close)
+    return () => {
+      window.removeEventListener('pointerdown', close)
+      window.removeEventListener('keydown', close)
+    }
+  }, [layersOpen])
+
   return (
-    <Glass className="pill float float--tr" bezel={16} refraction={32}>
-      <button
-        className={`icon-btn ${is3d ? 'is-on' : ''}`}
-        aria-label="Toggle 3D"
-        title="3D view"
-        onClick={() => map?.easeTo({ pitch: is3d ? 0 : 60, duration: 900 })}
-      >
-        <Icon name="view_in_ar" fill={is3d} />
-      </button>
-      <button className="icon-btn" aria-label="Layers" title="Layers" onClick={() => onToast('Layers are coming soon')}>
-        <Icon name="layers" />
-      </button>
-      <span className="divider" />
-      <button className="avatar" aria-label="Account" title="Account" onClick={() => onToast('Accounts are coming soon')}>
-        <Icon name="person" fill />
-      </button>
-    </Glass>
+    <div className="top-actions float float--tr" ref={wrap}>
+      <Glass className="pill" bezel={16} refraction={32}>
+        <button
+          className={`icon-btn ${is3d ? 'is-on' : ''}`}
+          aria-label="Toggle 3D"
+          title="3D view"
+          onClick={() => map?.easeTo({ pitch: is3d ? 0 : 60, duration: 900 })}
+        >
+          <Icon name="view_in_ar" fill={is3d} />
+        </button>
+        <button
+          className={`icon-btn ${layersOpen ? 'is-on' : ''}`}
+          aria-label="Layers"
+          aria-expanded={layersOpen}
+          title="Layers"
+          onClick={() => setLayersOpen((v) => !v)}
+        >
+          <Icon name="layers" fill={layersOpen} />
+        </button>
+        <span className="divider" />
+        <button className="avatar" aria-label="Account" title="Account" onClick={() => onToast('Accounts are coming soon')}>
+          <Icon name="person" fill />
+        </button>
+      </Glass>
+
+      <Glass className={`layers ${layersOpen ? 'is-open' : ''}`} bezel={20} refraction={40} inert={!layersOpen}>
+        <div className="layers-head">Map type</div>
+        <div className="layers-types">
+          {MAP_TYPES.map((t, i) => (
+            <button
+              key={t.id}
+              className={`layer-card ${mapType === t.id ? 'is-on' : ''}`}
+              style={{ ['--i' as string]: i }}
+              onClick={() => onMapType(t.id)}
+              aria-pressed={mapType === t.id}
+            >
+              <img src={staticImage(focus, { style: t.style, zoom: 13.2, pitch: 0, w: 160, h: 120 })} alt="" />
+              <span>{t.label}</span>
+            </button>
+          ))}
+        </div>
+        <button className="layer-toggle" onClick={() => onTerrain(!terrain)} aria-pressed={terrain}>
+          <Icon name="landscape" fill={terrain} />
+          <span className="grow">3D terrain</span>
+          <span className={`switch ${terrain ? 'is-on' : ''}`}>
+            <span className="switch-thumb">{terrain && <Icon name="check" />}</span>
+          </span>
+        </button>
+      </Glass>
+    </div>
   )
 }
 
