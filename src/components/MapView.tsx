@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import mapboxgl from 'mapbox-gl'
 import 'mapbox-gl/dist/mapbox-gl.css'
-import { PLACES, TOKEN, zoomForRange, type Place } from '../places'
+import { PLACES, TOKEN, distanceKm, zoomForRange, type Place } from '../places'
 import type { LightPreset, MapType } from '../App'
 import { installGestures } from '../mapGestures'
 
@@ -68,6 +68,20 @@ function buildPin(place: Place) {
   el.querySelector('.pin-body .msr')!.textContent = place.category.icon
   el.querySelector('.pin-label')!.textContent = place.name
   return el
+}
+
+function safeCamera(map: mapboxgl.Map, move: () => void, fallback?: mapboxgl.CameraOptions) {
+  try {
+    move()
+  } catch (err) {
+    console.warn('Camera move failed, jumping instead', err)
+    try {
+      map.stop()
+      if (fallback) map.jumpTo(fallback)
+    } catch {
+      /* leave the camera where it is */
+    }
+  }
 }
 
 /** Camera that frames every waypoint. */
@@ -155,27 +169,29 @@ export default function MapView({ selected, light, mapType, terrain, filter, onR
     if (selected) {
       // Recreate the saved Earth view: its heading and distance; flat views get tilted to show terrain.
       const cam = selected.camera
-      map.flyTo({
+      const target = {
         center: selected.lngLat,
         zoom: zoomForRange(cam.range, selected.lngLat[1]),
         pitch: cam.tilt > 5 ? Math.min(cam.tilt, 70) : 55,
         bearing: cam.heading,
         padding: cameraPadding(true),
-        speed: 1.3,
-        curve: 1.42,
-        maxDuration: 5000,
-        essential: true,
-      })
+      }
+      // Explicit duration, not speed + maxDuration: when a long flight exceeds maxDuration Mapbox
+      // zeroes the duration and the degenerate path throws "failed to invert matrix".
+      const c = map.getCenter()
+      const km = distanceKm([c.lng, c.lat], selected.lngLat)
+      const duration = Math.min(5200, 1400 + Math.abs(target.zoom - map.getZoom()) * 170 + Math.log10(km + 1) * 520)
+      safeCamera(map, () => map.flyTo({ ...target, duration, curve: 1.42, essential: true }), target)
       wasOpen.current = true
     } else if (wasOpen.current) {
       wasOpen.current = false
-      map.easeTo({
+      safeCamera(map, () => map.easeTo({
         padding: cameraPadding(false),
         zoom: Math.min(map.getZoom(), 14),
         pitch: Math.max(map.getPitch() - 10, 0),
         duration: 1300,
         easing: (t) => 1 - Math.pow(1 - t, 4),
-      })
+      }))
     }
   }, [selected])
 

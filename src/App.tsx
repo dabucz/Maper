@@ -39,7 +39,8 @@ export default function App() {
     if (!map) return
     const id = new URLSearchParams(location.search).get('place')
     const place = PLACES.find((p) => p.id === id)
-    if (place) map.once('moveend', () => setSelected(place))
+    // Wait for the intro flight to settle, then a frame more, before starting the next flight.
+    if (place) map.once('moveend', () => requestAnimationFrame(() => setSelected(place)))
   }, [map])
 
   const origin = useCallback((): [number, number] | null => {

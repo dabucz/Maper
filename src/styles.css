@@ -413,22 +413,32 @@ input { font: inherit; color: inherit; }
   width: 44px;
   height: 44px;
   margin-left: -22px;
-  border-radius: 50% 50% 50% 6px;
-  rotate: -45deg;
-  scale: 1;
   display: grid;
   place-items: center;
-  background: linear-gradient(135deg, var(--c2), var(--c));
-  box-shadow: 0 6px 18px -4px rgba(0, 0, 0, 0.55), inset 0 1.5px 0 rgba(255, 255, 255, 0.45), inset 0 0 0 1.5px rgba(255, 255, 255, 0.85);
+  isolation: isolate;
   color: white;
-  transform-origin: 50% 50%;
+  transform-origin: 50% 100%;
   transform: translateY(0) scale(1);
-  animation: pin-drop 0.9s var(--spring-bouncy) both;
+  /* backwards, not both: a held final frame would override the hover/selected transforms. */
+  animation: pin-drop 0.9s var(--spring-bouncy) backwards;
   animation-delay: var(--delay, 0ms);
   transition: transform 0.7s var(--spring-bouncy), scale 0.6s var(--spring), box-shadow 0.4s;
   pointer-events: auto;
 }
-.pin-body .msr { rotate: 45deg; font-size: 22px; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25); transition: opacity 0.3s; }
+/* The teardrop lives on a pseudo-element so its rotation never shares a rule with `transform`
+   (Vite's CSS minifier drops `rotate`/`scale` declared alongside `transform`). */
+.pin-body::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 50% 50% 50% 6px;
+  transform: rotate(-45deg);
+  background: linear-gradient(90deg, var(--c2), var(--c));
+  box-shadow: 0 6px 18px -4px rgba(0, 0, 0, 0.55), inset 0 1.5px 0 rgba(255, 255, 255, 0.45), inset 0 0 0 1.5px rgba(255, 255, 255, 0.85);
+  transition: box-shadow 0.4s;
+}
+.pin-body .msr { font-size: 22px; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25); transition: opacity 0.3s; }
 .pin-shadow {
   bottom: 4px;
   width: 22px;
@@ -471,17 +481,19 @@ input { font: inherit; color: inherit; }
 .pin.is-selected { z-index: 5; }
 .pin.is-selected .pin-body {
   transform: translateY(-14px) scale(1.32);
-  box-shadow: 0 18px 30px -8px rgba(0, 0, 0, 0.6), 0 0 0 4px color-mix(in srgb, var(--c) 35%, transparent), inset 0 1.5px 0 rgba(255, 255, 255, 0.45), inset 0 0 0 2.5px #fff;
   animation: pin-pop 0.8s var(--spring-bouncy);
+}
+.pin.is-selected .pin-body::before {
+  box-shadow: 0 18px 30px -8px rgba(0, 0, 0, 0.6), 0 0 0 4px color-mix(in srgb, var(--c) 35%, transparent), inset 0 1.5px 0 rgba(255, 255, 255, 0.45), inset 0 0 0 2.5px #fff;
 }
 .pin.is-selected .pin-shadow { transform: scale(1.5); opacity: 0.6; }
 .pin.is-selected .pin-label { opacity: 0; transform: translate(-50%, 6px); }
 .pin.is-dimmed { opacity: 0.7; }
 .pin.is-filtered { opacity: 0; pointer-events: none; }
-.pin.is-filtered .pin-body { pointer-events: none; scale: 0.3; }
+.pin.is-filtered .pin-body { pointer-events: none; }
 
 /* Zoomed far out (globe): pins become small dots, labels show on hover. */
-.map.is-far .pin-body { scale: 0.5; transform-origin: 50% 100%; }
+.map.is-far .pin-body { scale: 0.5; }
 .map.is-far .pin-body .msr { opacity: 0; }
 .map.is-far .pin-label { opacity: 0; transform: translate(-50%, -14px); }
 .map.is-far .pin:hover .pin-label { opacity: 1; }
