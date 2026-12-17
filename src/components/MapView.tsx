@@ -4,13 +4,19 @@ import 'mapbox-gl/dist/mapbox-gl.css'
 import { PLACES, TOKEN, distanceKm, zoomForRange, type Place } from '../places'
 import type { LightPreset, MapType } from '../App'
 import { installGestures } from '../mapGestures'
+import { googleStyle } from '../googleTiles'
 
 mapboxgl.accessToken = TOKEN
 
-export const STYLES: Record<MapType, string> = {
+export const STYLES: Record<MapType, string | mapboxgl.StyleSpecification> = {
   map: 'mapbox://styles/mapbox/standard',
   satellite: 'mapbox://styles/mapbox/standard-satellite',
+  // Dev only (see googleTiles.ts). Checked inline so production builds drop the Google style entirely.
+  google: import.meta.env.DEV ? googleStyle() : 'mapbox://styles/mapbox/standard-satellite',
 }
+
+/** Light presets and other config only exist on the Mapbox Standard styles. */
+const hasBasemap = (t: MapType) => t !== 'google'
 
 function basemapConfig(light: LightPreset) {
   return { basemap: { lightPreset: light, showPointOfInterestLabels: true } }
@@ -106,7 +112,7 @@ export default function MapView({ selected, light, mapType, terrain, filter, onR
     const map = new mapboxgl.Map({
       container: container.current!,
       style: STYLES[mapType],
-      config: basemapConfig(light),
+      config: hasBasemap(mapType) ? basemapConfig(light) : undefined,
       projection: 'globe',
       // Start in space over the Pacific, then swing round to frame the waypoints.
       center: [-140, 30],
@@ -197,7 +203,7 @@ export default function MapView({ selected, light, mapType, terrain, filter, onR
 
   useEffect(() => {
     const map = mapRef.current
-    if (!map || !map.isStyleLoaded()) return
+    if (!map || !map.isStyleLoaded() || !hasBasemap(live.current.mapType)) return
     map.setConfigProperty('basemap', 'lightPreset', light)
   }, [light])
 
@@ -213,7 +219,8 @@ export default function MapView({ selected, light, mapType, terrain, filter, onR
     const map = mapRef.current
     if (!map || appliedType.current === mapType) return
     appliedType.current = mapType
-    map.setStyle(STYLES[mapType], { config: basemapConfig(live.current.light) } as unknown as Parameters<mapboxgl.Map['setStyle']>[1])
+    const config = hasBasemap(mapType) ? { config: basemapConfig(live.current.light) } : {}
+    map.setStyle(STYLES[mapType], config as unknown as Parameters<mapboxgl.Map['setStyle']>[1])
   }, [mapType])
 
   useEffect(() => {

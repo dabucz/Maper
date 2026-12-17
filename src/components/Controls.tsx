@@ -3,10 +3,15 @@ import mapboxgl from 'mapbox-gl'
 import { Glass, Icon } from './Glass'
 import type { LightPreset, MapType } from '../App'
 import { staticImage, type Place } from '../places'
+import { googleThumb } from '../googleTiles'
 
-const MAP_TYPES: { id: MapType; label: string; style: string }[] = [
-  { id: 'satellite', label: 'Satellite', style: 'mapbox/satellite-streets-v12' },
-  { id: 'map', label: 'Map', style: 'mapbox/standard' },
+type MapTypeOption = { id: MapType; label: string; thumb: (p: Place) => string; local?: boolean }
+const thumb = (style: string) => (p: Place) => staticImage(p, { style, zoom: 13.2, pitch: 0, w: 160, h: 120 })
+const MAP_TYPES: MapTypeOption[] = [
+  { id: 'satellite', label: 'Satellite', thumb: thumb('mapbox/satellite-streets-v12') },
+  { id: 'map', label: 'Map', thumb: thumb('mapbox/standard') },
+  // Local dev only (see googleTiles.ts); filtered out of production builds.
+  ...(import.meta.env.DEV ? [{ id: 'google' as const, label: 'Google', thumb: (p: Place) => googleThumb(p.lngLat), local: true }] : []),
 ]
 
 type TopProps = {
@@ -74,7 +79,7 @@ export function TopActions({ map, onToast, mapType, onMapType, terrain, onTerrai
 
       <Glass className={`layers ${layersOpen ? 'is-open' : ''}`} bezel={20} refraction={40} inert={!layersOpen}>
         <div className="layers-head">Map type</div>
-        <div className="layers-types">
+        <div className="layers-types" style={{ ['--n' as string]: MAP_TYPES.length }}>
           {MAP_TYPES.map((t, i) => (
             <button
               key={t.id}
@@ -83,8 +88,11 @@ export function TopActions({ map, onToast, mapType, onMapType, terrain, onTerrai
               onClick={() => onMapType(t.id)}
               aria-pressed={mapType === t.id}
             >
-              <img src={staticImage(focus, { style: t.style, zoom: 13.2, pitch: 0, w: 160, h: 120 })} alt="" />
-              <span>{t.label}</span>
+              <img src={t.thumb(focus)} alt="" />
+              <span>
+                {t.label}
+                {t.local && <em className="local-tag">local</em>}
+              </span>
             </button>
           ))}
         </div>

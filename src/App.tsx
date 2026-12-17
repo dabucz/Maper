@@ -7,7 +7,7 @@ import { PlacePanel } from './components/PlacePanel'
 import { PLACES, type Place } from './places'
 
 export type LightPreset = 'dawn' | 'day' | 'dusk' | 'night'
-export type MapType = 'map' | 'satellite'
+export type MapType = 'map' | 'satellite' | 'google'
 
 function stored<T extends string>(key: string, fallback: T, allowed: readonly T[]): T {
   const v = localStorage.getItem(key) as T | null
@@ -19,7 +19,7 @@ export default function App() {
   const [selected, setSelected] = useState<Place | null>(null)
   const [light, setLight] = useState<LightPreset>(() => stored('maper.light', 'night', ['dawn', 'day', 'dusk', 'night']))
   const [filter, setFilter] = useState<string | null>(null)
-  const [mapType, setMapType] = useState<MapType>(() => stored('maper.mapType', 'satellite', ['map', 'satellite']))
+  const [mapType, setMapType] = useState<MapType>(() => stored<MapType>('maper.mapType', 'satellite', import.meta.env.DEV ? ['map', 'satellite', 'google'] : ['map', 'satellite']))
   const [terrain, setTerrain] = useState(() => localStorage.getItem('maper.terrain') !== 'off')
   const [toast, setToast] = useState<string | null>(null)
   const toastTimer = useRef<number | undefined>(undefined)

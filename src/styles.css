@@ -833,8 +833,23 @@ section h2 { font-size: 16px; font-weight: 500; margin: 14px 12px 10px; }
 }
 .layers.is-open { opacity: 1; transform: none; filter: none; pointer-events: auto; }
 .layers-head { font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); padding: 2px 4px 10px; }
-.layers-types { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.layers-types { display: grid; grid-template-columns: repeat(var(--n, 2), minmax(0, 1fr)); gap: 10px; }
+.layers:has(.layers-types[style*='--n: 3']) { width: 320px; }
+.local-tag {
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  font-size: 10.5px;
+  font-style: normal;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--on-primary-c);
+  background: var(--primary-c);
+}
 .layer-card { display: flex; flex-direction: column; gap: 8px; font-size: 13.5px; font-weight: 500; color: var(--muted); }
+.layer-card > span { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 4px; }
+.layer-card .local-tag { margin-left: 0; }
 .layers.is-open .layer-card { animation: rise 0.55s var(--spring) both; animation-delay: calc(var(--i) * 50ms + 60ms); }
 .layer-card img {
   width: 100%;
