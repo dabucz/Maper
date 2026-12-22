@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { Glass, Icon } from './Glass'
+import type { Account } from '../account'
+import type { Dialog } from '../App'
 import {
-  PLACES,
   SOURCE,
   directionsUrl,
+  streetViewUrl,
   distanceKm,
   earthUrl,
   formatCoords,
@@ -20,19 +22,26 @@ const d = (n: number) => ({ ['--d' as string]: n })
 
 export function PlacePanel({
   place,
+  places,
+  account,
   onClose,
   onPick,
   onToast,
+  onDialog,
+  onSignIn,
 }: {
   place: Place | null
+  places: Place[]
+  account: Account
   onClose: () => void
   onPick: (p: Place) => void
   onToast: (m: string) => void
+  onDialog: (d: Dialog) => void
+  onSignIn: () => void
 }) {
   // Keep the last place rendered so the exit animation has content.
   const [shown, setShown] = useState<Place | null>(place)
   const [tab, setTab] = useState<Tab>('Overview')
-  const [saved, setSaved] = useState<Set<string>>(() => new Set(JSON.parse(localStorage.getItem('maper.saved') ?? '[]')))
   const [heroLoaded, setHeroLoaded] = useState(false)
   const [region, setRegion] = useState<string | null>(null)
   const scroller = useRef<HTMLDivElement>(null)
@@ -53,13 +62,12 @@ export function PlacePanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [place])
 
-  useEffect(() => localStorage.setItem('maper.saved', JSON.stringify([...saved])), [saved])
-
   const p = shown
   if (!p) return <Glass className="panel" aria-hidden inert />
 
-  const isSaved = saved.has(p.id)
-  const nearby = PLACES.filter((o) => o.id !== p.id)
+  const inLists = account.lists.filter((l) => l.placeIds.includes(p.id))
+  const sharedWith = account.placeShares[p.id] ?? []
+  const nearby = places.filter((o) => o.id !== p.id)
     .map((o) => ({ place: o, km: distanceKm(p.lngLat, o.lngLat) }))
     .sort((a, b) => a.km - b.km)
 
@@ -113,7 +121,7 @@ export function PlacePanel({
           <div className="meta muted r" style={d(3)}>
             {p.elevation != null && (
               <>
-                <Icon name="elevation" className="inline" /> {p.elevation.toLocaleString()} m ·{' '}
+                <Icon name="elevation" className="inline" /> {p.elevation.toLocaleString()} m{nearby[0] ? ' · ' : ''}
               </>
             )}
             {nearby[0] && (
@@ -122,6 +130,16 @@ export function PlacePanel({
               </>
             )}
           </div>
+          {p.kind === 'shared' && p.owner && (
+            <div className="meta muted r" style={d(3)}>
+              <Icon name="group" className="inline" /> Shared with you by <strong className="handle">@{p.owner.username}</strong>
+            </div>
+          )}
+          {p.kind === 'mine' && sharedWith.length > 0 && (
+            <div className="meta muted r" style={d(3)}>
+              <Icon name="group" className="inline" /> Shared with {sharedWith.map((u) => `@${u.username}`).join(', ')}
+            </div>
+          )}
         </header>
 
         <div className="actions r" style={d(4)}>
@@ -129,29 +147,51 @@ export function PlacePanel({
             <span className="action-icon"><Icon name="directions" fill /></span>
             Directions
           </a>
-          <a className="action" href={earthUrl(p)} target="_blank" rel="noreferrer">
-            <span className="action-icon"><Icon name="public" /></span>
-            Earth
-          </a>
-          <button
-            className={`action ${isSaved ? 'is-saved' : ''}`}
-            onClick={() => {
-              setSaved((s) => {
-                const n = new Set(s)
-                if (n.has(p.id)) n.delete(p.id)
-                else n.add(p.id)
-                return n
-              })
-              onToast(isSaved ? 'Removed from saved' : 'Saved')
-            }}
-          >
-            <span className="action-icon"><Icon name="bookmark" fill={isSaved} /></span>
-            {isSaved ? 'Saved' : 'Save'}
-          </button>
-          <button className="action" onClick={() => copy(`${location.origin}/?place=${p.id}`, 'Link')}>
-            <span className="action-icon"><Icon name="share" /></span>
-            Share
-          </button>
+          {p.kind === 'showcase' ? (
+            <>
+              <a className="action" href={earthUrl(p)} target="_blank" rel="noreferrer">
+                <span className="action-icon"><Icon name="public" /></span>
+                Earth
+              </a>
+              <button
+                className="action"
+                onClick={() => {
+                  if (!account.enabled) return onToast('Accounts aren’t set up on this build')
+                  onToast('Sign in to save places to your account')
+                  onSignIn()
+                }}
+              >
+                <span className="action-icon"><Icon name="bookmark" /></span>
+                Save
+              </button>
+              <button className="action" onClick={() => copy(`${location.origin}/?place=${p.id}`, 'Link')}>
+                <span className="action-icon"><Icon name="share" /></span>
+                Share
+              </button>
+            </>
+          ) : (
+            <>
+              <button className={`action ${inLists.length ? 'is-saved' : ''}`} onClick={() => onDialog({ type: 'lists', placeId: p.id })}>
+                <span className="action-icon"><Icon name={inLists.length ? 'bookmark_added' : 'bookmark_add'} fill={inLists.length > 0} /></span>
+                {inLists.length ? 'In lists' : 'Add to list'}
+              </button>
+              <button className={`action ${sharedWith.length ? 'is-saved' : ''}`} onClick={() => onDialog({ type: 'sharePlace', placeId: p.id })}>
+                <span className="action-icon"><Icon name={p.kind === 'mine' ? 'person_add' : 'share'} fill={sharedWith.length > 0} /></span>
+                Share
+              </button>
+              {p.kind === 'mine' ? (
+                <button className="action" onClick={() => onDialog({ type: 'editPlace', place: p })}>
+                  <span className="action-icon"><Icon name="edit" /></span>
+                  Edit
+                </button>
+              ) : (
+                <a className="action" href={earthUrl(p)} target="_blank" rel="noreferrer">
+                  <span className="action-icon"><Icon name="public" /></span>
+                  Earth
+                </a>
+              )}
+            </>
+          )}
         </div>
 
         <nav className="tabs r" style={{ ...d(5), ['--t' as string]: TABS.indexOf(tab) }}>
@@ -166,6 +206,16 @@ export function PlacePanel({
         <div className="tab-body" key={tab}>
           {tab === 'Overview' && (
             <>
+              {p.notes && <p className="notes r" style={d(6)}>{p.notes}</p>}
+              {inLists.length > 0 && (
+                <div className="tags r" style={d(6)}>
+                  {inLists.map((l) => (
+                    <button key={l.id} className="tag tag--list" style={{ ['--c' as string]: l.color }} onClick={() => onDialog({ type: 'list', listId: l.id })}>
+                      <Icon name={l.mine ? l.icon : 'folder_shared'} fill /> {l.name}
+                    </button>
+                  ))}
+                </div>
+              )}
               <ul className="info">
                 <li className="r clickable" style={d(6)} onClick={() => copy(`${p.lngLat[1]}, ${p.lngLat[0]}`, 'Coordinates')}>
                   <Icon name="my_location" />
@@ -184,6 +234,20 @@ export function PlacePanel({
                     <span>{p.elevation.toLocaleString()} m above sea level</span>
                   </li>
                 )}
+                {p.kind === 'mine' && (
+                  <li className="r" style={d(9)}>
+                    <Icon name="public" />
+                    <a className="link" href={earthUrl(p)} target="_blank" rel="noreferrer">
+                      Open in Google Earth
+                    </a>
+                  </li>
+                )}
+                <li className="r" style={d(9)}>
+                  <Icon name="streetview" />
+                  <a className="link" href={streetViewUrl(p)} target="_blank" rel="noreferrer">
+                    Open in Street View
+                  </a>
+                </li>
                 {p.google?.cid && (
                   <li className="r" style={d(9)}>
                     <Icon name="map" />
@@ -231,16 +295,27 @@ export function PlacePanel({
           {tab === 'About' && (
             <section>
               <ul className="info">
-                <li className="r" style={d(0)}>
-                  <Icon name="travel_explore" />
-                  <span>
-                    Imported from Google Earth
-                    <br />
-                    <a className="link" href={SOURCE.url} target="_blank" rel="noreferrer">
-                      {SOURCE.title}
-                    </a>
-                  </span>
-                </li>
+                {p.kind === 'shared' && p.owner && (
+                  <li className="r" style={d(0)}>
+                    <Icon name="person" />
+                    <span>
+                      Added by {p.owner.display_name ? `${p.owner.display_name} ` : ''}
+                      <strong className="handle">@{p.owner.username}</strong>
+                    </span>
+                  </li>
+                )}
+                {(p.kind === 'showcase' || p.sourceId) && (
+                  <li className="r" style={d(0)}>
+                    <Icon name="travel_explore" />
+                    <span>
+                      {p.kind === 'showcase' ? 'Imported from Google Earth' : 'Copied from the Google Earth import'}
+                      <br />
+                      <a className="link" href={SOURCE.url} target="_blank" rel="noreferrer">
+                        {SOURCE.title}
+                      </a>
+                    </span>
+                  </li>
+                )}
                 <li className="r" style={d(1)}>
                   <Icon name="videocam" />
                   <span>

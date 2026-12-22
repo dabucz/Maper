@@ -1,16 +1,21 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Glass, Icon } from './Glass'
-import { CATEGORY_LIST, distanceKm, formatDistance, type Place } from '../places'
+import { distanceKm, formatDistance, type Place } from '../places'
+
+export type Chip = { id: string; label: string; icon: string; color?: string }
 
 type Props = {
   places: Place[]
+  chips: Chip[]
   origin: () => [number, number] | null
   filter: string | null
+  match: ((p: Place) => boolean) | null
+  signedIn: boolean
   onFilter: (id: string | null) => void
   onPick: (p: Place) => void
 }
 
-export function SearchPill({ places, origin, filter, onFilter, onPick }: Props) {
+export function SearchPill({ places, chips, origin, filter, match, signedIn, onFilter, onPick }: Props) {
   const [q, setQ] = useState('')
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(0)
@@ -22,12 +27,12 @@ export function SearchPill({ places, origin, filter, onFilter, onPick }: Props) 
     const s = q.trim().toLowerCase()
     const list = places.filter(
       (p) =>
-        (!filter || p.category.id === filter) &&
-        (!s || `${p.name} ${p.category.label}`.toLowerCase().includes(s)),
+        (!match || match(p)) &&
+        (!s || `${p.name} ${p.category.label} ${p.notes ?? ''} ${p.owner?.username ?? ''}`.toLowerCase().includes(s)),
     )
     if (center) list.sort((a, b) => distanceKm(center, a.lngLat) - distanceKm(center, b.lngLat))
     return list
-  }, [q, places, filter, center])
+  }, [q, places, match, center])
 
   useEffect(() => setActive(0), [q, filter])
 
@@ -114,10 +119,11 @@ export function SearchPill({ places, origin, filter, onFilter, onPick }: Props) 
         </div>
 
         <div className="chips" role="toolbar" aria-label="Filter by category">
-          {CATEGORY_LIST.map((c) => (
+          {chips.map((c) => (
             <button
               key={c.id}
-              className={`chip ${filter === c.id ? 'is-on' : ''}`}
+              className={`chip ${filter === c.id ? 'is-on' : ''} ${c.color ? 'chip--list' : ''}`}
+              style={c.color ? { ['--c' as string]: c.color } : undefined}
               onClick={() => onFilter(filter === c.id ? null : c.id)}
               aria-pressed={filter === c.id}
             >
@@ -134,7 +140,11 @@ export function SearchPill({ places, origin, filter, onFilter, onPick }: Props) 
               <div className="suggest-head">
                 {q ? `${results.length} result${results.length === 1 ? '' : 's'}` : center ? 'Nearby' : 'Your places'}
               </div>
-              {results.length === 0 && <div className="suggest-empty">No places match “{q}”</div>}
+              {results.length === 0 && (
+                <div className="suggest-empty">
+                  {q ? `No places match “${q}”` : places.length ? 'Nothing here yet' : signedIn ? 'No places yet. Right-click or long-press the map to add one.' : 'No places'}
+                </div>
+              )}
               {results.map((p, i) => (
                 <button
                   key={p.id}
@@ -151,7 +161,7 @@ export function SearchPill({ places, origin, filter, onFilter, onPick }: Props) 
                   <span className="suggest-text">
                     <strong>{p.name}</strong>
                     <small>
-                      {p.category.label}
+                      {p.kind === 'shared' && p.owner ? `@${p.owner.username}` : p.category.label}
                       {center && ` · ${formatDistance(distanceKm(center, p.lngLat))}`}
                     </small>
                   </span>

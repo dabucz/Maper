@@ -2,6 +2,10 @@ import data from './data/waypoints.json'
 
 export type Category = { id: string; label: string; icon: string }
 
+export type Camera = { lngLat: [number, number]; range: number; heading: number; tilt: number }
+
+export type Owner = { id: string; username: string; display_name: string | null }
+
 export type Place = {
   id: string
   name: string
@@ -9,15 +13,22 @@ export type Place = {
   elevation: number | null
   color: string
   category: Category
-  /** Saved Google Earth view for this placemark. */
-  camera: { lngLat: [number, number]; range: number; heading: number; tilt: number }
+  /** Saved view for this place (the Google Earth view for imported ones). */
+  camera: Camera
   google?: { cid: string | null; kg: string | null }
+  /** showcase: bundled Google Earth import, seen when signed out. mine / shared: from the account. */
+  kind: 'showcase' | 'mine' | 'shared'
+  notes?: string | null
+  /** Category picked by the user; null means derived from the name. */
+  categoryId?: string | null
+  owner?: Owner
+  sourceId?: string | null
 }
 
 export const SOURCE = data.source
 
 // Earth placemarks have no category, so derive one from the name (names are mostly Czech).
-const CATEGORIES: [RegExp, Category][] = [
+const CATEGORY_RULES: [RegExp, Category][] = [
   [/geolog|ocni|oko|eye/i, { id: 'geology', label: 'Geology', icon: 'terrain' }],
   [/boulder|multi ?pitch|climb|lezen/i, { id: 'climbing', label: 'Climbing', icon: 'hiking' }],
   [/viewpoint|vyhled|výhled/i, { id: 'viewpoint', label: 'Viewpoint', icon: 'visibility' }],
@@ -26,15 +37,26 @@ const CATEGORIES: [RegExp, Category][] = [
   [/dira|díra|hole|cave|jeskyn/i, { id: 'hole', label: 'Sinkhole', icon: 'cyclone' }],
 ]
 const DEFAULT_CATEGORY: Category = { id: 'place', label: 'Place', icon: 'location_on' }
+export const CATEGORIES: Category[] = [...CATEGORY_RULES.map(([, c]) => c), DEFAULT_CATEGORY]
 
-export const PLACES: Place[] = data.waypoints.map((w) => ({
+export function categoryFor(name: string, id?: string | null): Category {
+  return (id && CATEGORIES.find((c) => c.id === id)) || CATEGORY_RULES.find(([re]) => re.test(name))?.[1] || DEFAULT_CATEGORY
+}
+
+export const SHOWCASE: Place[] = data.waypoints.map((w) => ({
   ...w,
   lngLat: w.lngLat as [number, number],
   camera: { ...w.camera, lngLat: w.camera.lngLat as [number, number] },
-  category: CATEGORIES.find(([re]) => re.test(w.name))?.[1] ?? DEFAULT_CATEGORY,
+  category: categoryFor(w.name),
+  kind: 'showcase' as const,
 }))
 
-export const CATEGORY_LIST: Category[] = [...new Map(PLACES.map((p) => [p.category.id, p.category])).values()]
+export function categoriesIn(places: Place[]): Category[] {
+  return [...new Map(places.map((p) => [p.category.id, p.category])).values()]
+}
+
+/** Pin colours offered when adding a place (Google Earth's palette, as in the import). */
+export const PIN_COLORS = ['#d32f2f', '#f57c00', '#fbc02d', '#66bb6a', '#00acc1', '#42a5f5', '#303f9f', '#ab47bc', '#ec407a', '#757575']
 
 export const TOKEN = import.meta.env.VITE_MAPBOX_TOKEN as string
 
@@ -47,11 +69,19 @@ export function staticImage(
   return `https://api.mapbox.com/styles/v1/${style}/static/${lng},${lat},${zoom},${bearing},${pitch}/${w}x${h}@2x?access_token=${TOKEN}`
 }
 
+const FOV_HALF = (17.5 * Math.PI) / 180
+
 /** Mapbox zoom that shows roughly what the saved Earth view (camera range, 35° fov) showed. */
 export function zoomForRange(range: number, lat: number, viewportH = window.innerHeight) {
-  const visible = 2 * range * Math.tan((17.5 * Math.PI) / 180)
+  const visible = 2 * range * Math.tan(FOV_HALF)
   const z = Math.log2((156543.03 * Math.cos((lat * Math.PI) / 180) * viewportH) / visible)
   return Math.max(9, Math.min(17, z))
+}
+
+/** The inverse: an Earth-style camera for a point seen at the given zoom, bearing and pitch. */
+export function cameraFor(lngLat: [number, number], zoom: number, bearing: number, pitch: number, viewportH = window.innerHeight): Camera {
+  const visible = (156543.03 * Math.cos((lngLat[1] * Math.PI) / 180) * viewportH) / 2 ** zoom
+  return { lngLat, range: Math.round((visible / (2 * Math.tan(FOV_HALF))) * 10) / 10, heading: Math.round(bearing * 100) / 100, tilt: Math.round(pitch) }
 }
 
 export function distanceKm(a: [number, number], b: [number, number]) {
@@ -75,6 +105,11 @@ export function formatCoords([lng, lat]: [number, number]) {
 export function earthUrl(p: Place) {
   const { lngLat, range, heading, tilt } = p.camera
   return `https://earth.google.com/web/@${lngLat[1]},${lngLat[0]},${p.elevation ?? 0}a,${range}d,35y,${heading}h,${tilt}t,0r`
+}
+
+/** Google Street View at the nearest panorama to the place (Maps URLs API, no key needed). */
+export function streetViewUrl(p: Place) {
+  return `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${p.lngLat[1]},${p.lngLat[0]}&heading=${Math.round(((p.camera.heading % 360) + 360) % 360)}`
 }
 
 export function directionsUrl(p: Place) {

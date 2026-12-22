@@ -1,17 +1,12 @@
 import type { StyleSpecification } from 'mapbox-gl'
 
 /**
- * LOCAL-ONLY Google satellite layer.
- * Uses Google's unofficial tile endpoint, which Google's terms don't allow on a public site,
- * so it is only available in the Vite dev server (`bun run dev`). Production builds
- * (`bun run deploy`) drop all of it: every use site checks `import.meta.env.DEV` inline, which the
- * bundler replaces with `false` and tree-shakes. Keep it that way (a re-exported flag isn't folded).
+ * Google satellite map type. Uses Google's unofficial tile endpoint (no API key), so Google may block it.
  */
 
 // lyrs=y is Google Maps' "Satellite" view (imagery + labels); lyrs=s is imagery only.
 const tile = (n: number) => `https://mt${n}.google.com/vt/lyrs=y&hl=en&x={x}&y={y}&z={z}`
 
-// A function, not a constant, so nothing evaluates at module load and production builds drop it.
 export const googleStyle = (): StyleSpecification => ({
   version: 8,
   sources: {

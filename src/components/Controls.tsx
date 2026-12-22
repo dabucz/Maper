@@ -1,32 +1,57 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import mapboxgl from 'mapbox-gl'
 import { Glass, Icon } from './Glass'
-import type { LightPreset, MapType } from '../App'
+import type { MapLight, MapType, SatLayers, UiTheme } from '../App'
 import { staticImage, type Place } from '../places'
 import { googleThumb } from '../googleTiles'
 
-type MapTypeOption = { id: MapType; label: string; thumb: (p: Place) => string; local?: boolean }
+type MapTypeOption = { id: MapType; label: string; thumb: (p: Place) => string }
 const thumb = (style: string) => (p: Place) => staticImage(p, { style, zoom: 13.2, pitch: 0, w: 160, h: 120 })
 const MAP_TYPES: MapTypeOption[] = [
   { id: 'satellite', label: 'Satellite', thumb: thumb('mapbox/satellite-streets-v12') },
   { id: 'map', label: 'Map', thumb: thumb('mapbox/standard') },
-  // Local dev only (see googleTiles.ts); filtered out of production builds.
-  ...(import.meta.env.DEV ? [{ id: 'google' as const, label: 'Google', thumb: (p: Place) => googleThumb(p.lngLat), local: true }] : []),
+  // Google's own imagery (see googleTiles.ts).
+  { id: 'google', label: 'Google', thumb: (p: Place) => googleThumb(p.lngLat) },
 ]
+
+export type Popover = 'layers' | 'account' | null
 
 type TopProps = {
   map: mapboxgl.Map | null
-  onToast: (m: string) => void
+  popover: Popover
+  onPopover: (p: Popover) => void
+  /** Initial of the signed-in user, or null when signed out. */
+  avatar: string | null
+  accountPanel: ReactNode
   mapType: MapType
   onMapType: (t: MapType) => void
   terrain: boolean
   onTerrain: (on: boolean) => void
+  mapLight: MapLight
+  onMapLight: (l: MapLight) => void
+  satLayers: SatLayers
+  onSatLayers: (s: SatLayers) => void
   focus: Place
 }
 
-export function TopActions({ map, onToast, mapType, onMapType, terrain, onTerrain, focus }: TopProps) {
+const MAP_LIGHTS: { id: MapLight; icon: string; label: string }[] = [
+  { id: 'day', icon: 'sunny', label: 'Day' },
+  { id: 'night', icon: 'clear_night', label: 'Night' },
+]
+
+const SAT_LAYERS: { id: keyof SatLayers; icon: string; label: string }[] = [
+  { id: 'roads', icon: 'route', label: 'Roads' },
+  { id: 'labels', icon: 'match_case', label: 'Names' },
+  { id: 'borders', icon: 'border_style', label: 'Borders' },
+]
+
+export function TopActions({ map, popover, onPopover, avatar, accountPanel, mapType, onMapType, terrain, onTerrain, mapLight, onMapLight, satLayers, onSatLayers, focus }: TopProps) {
   const [is3d, setIs3d] = useState(true)
-  const [layersOpen, setLayersOpen] = useState(false)
+  // Light presets and overlays belong to the Mapbox Standard styles; the Google raster tiles have neither.
+  const hasLight = mapType !== 'google'
+  const isSatellite = mapType === 'satellite'
+  const overlays = satLayers.roads || satLayers.labels || satLayers.borders
+  const layersOpen = popover === 'layers'
   const wrap = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -38,18 +63,15 @@ export function TopActions({ map, onToast, mapType, onMapType, terrain, onTerrai
     }
   }, [map])
 
+  // Click outside closes the open popover (Escape is handled by App).
   useEffect(() => {
-    if (!layersOpen) return
+    if (!popover) return
     const close = (e: Event) => {
-      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !wrap.current?.contains(e.target as Node)) setLayersOpen(false)
+      if (!wrap.current?.contains(e.target as Node)) onPopover(null)
     }
     window.addEventListener('pointerdown', close)
-    window.addEventListener('keydown', close)
-    return () => {
-      window.removeEventListener('pointerdown', close)
-      window.removeEventListener('keydown', close)
-    }
-  }, [layersOpen])
+    return () => window.removeEventListener('pointerdown', close)
+  }, [popover, onPopover])
 
   return (
     <div className="top-actions float float--tr" ref={wrap}>
@@ -67,13 +89,19 @@ export function TopActions({ map, onToast, mapType, onMapType, terrain, onTerrai
           aria-label="Layers"
           aria-expanded={layersOpen}
           title="Layers"
-          onClick={() => setLayersOpen((v) => !v)}
+          onClick={() => onPopover(layersOpen ? null : 'layers')}
         >
           <Icon name="layers" fill={layersOpen} />
         </button>
         <span className="divider" />
-        <button className="avatar" aria-label="Account" title="Account" onClick={() => onToast('Accounts are coming soon')}>
-          <Icon name="person" fill />
+        <button
+          className={`avatar ${avatar ? 'is-signed-in' : ''} ${popover === 'account' ? 'is-on' : ''}`}
+          aria-label="Account"
+          aria-expanded={popover === 'account'}
+          title="Account"
+          onClick={() => onPopover(popover === 'account' ? null : 'account')}
+        >
+          {avatar ? <span className="avatar-initial">{avatar}</span> : <Icon name="person" fill />}
         </button>
       </Glass>
 
@@ -89,10 +117,24 @@ export function TopActions({ map, onToast, mapType, onMapType, terrain, onTerrai
               aria-pressed={mapType === t.id}
             >
               <img src={t.thumb(focus)} alt="" />
-              <span>
-                {t.label}
-                {t.local && <em className="local-tag">local</em>}
-              </span>
+              <span>{t.label}</span>
+            </button>
+          ))}
+        </div>
+        {/* The basemap's own light, independent of the UI theme. */}
+        <div
+          className={`light-seg ${hasLight ? '' : 'is-disabled'}`}
+          role="group"
+          aria-label="Map light"
+          title={hasLight ? undefined : 'Not available for Google tiles'}
+          inert={!hasLight}
+          style={{ ['--i' as string]: mapLight === 'night' ? 1 : 0 }}
+        >
+          <span className="light-seg-thumb" aria-hidden="true" />
+          {MAP_LIGHTS.map((l) => (
+            <button key={l.id} className={l.id === mapLight ? 'is-on' : ''} onClick={() => onMapLight(l.id)} aria-pressed={l.id === mapLight} title={`${l.label} map`}>
+              <Icon name={l.icon} fill={l.id === mapLight} />
+              {l.label}
             </button>
           ))}
         </div>
@@ -103,24 +145,53 @@ export function TopActions({ map, onToast, mapType, onMapType, terrain, onTerrai
             <span className="switch-thumb">{terrain && <Icon name="check" />}</span>
           </span>
         </button>
+        {/* Satellite only: what's drawn over the imagery. Off everywhere means clean imagery. */}
+        <div className={`layer-collapse ${isSatellite ? 'is-open' : ''}`} inert={!isSatellite}>
+          <div className="layer-collapse-inner">
+            <button
+              className="layer-toggle"
+              onClick={() => onSatLayers({ roads: !overlays, labels: !overlays, borders: !overlays })}
+              aria-pressed={overlays}
+            >
+              <Icon name={overlays ? 'label' : 'label_off'} fill={overlays} />
+              <span className="grow">Labels &amp; roads</span>
+              <span className={`switch ${overlays ? 'is-on' : ''}`}>
+                <span className="switch-thumb">{overlays && <Icon name="check" />}</span>
+              </span>
+            </button>
+            <div className="layer-chips">
+              {SAT_LAYERS.map((l) => (
+                <button
+                  key={l.id}
+                  className={`chip ${satLayers[l.id] ? 'is-on' : ''}`}
+                  onClick={() => onSatLayers({ ...satLayers, [l.id]: !satLayers[l.id] })}
+                  aria-pressed={satLayers[l.id]}
+                >
+                  <Icon name={satLayers[l.id] ? 'check' : l.icon} />
+                  {l.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
       </Glass>
+      {accountPanel}
     </div>
   )
 }
 
-const PRESETS: { id: LightPreset; icon: string; label: string }[] = [
-  { id: 'dawn', icon: 'wb_twilight', label: 'Dawn' },
-  { id: 'day', icon: 'light_mode', label: 'Day' },
-  { id: 'dusk', icon: 'routine', label: 'Dusk' },
-  { id: 'night', icon: 'dark_mode', label: 'Night' },
+const THEMES: { id: UiTheme; icon: string; label: string }[] = [
+  { id: 'light', icon: 'light_mode', label: 'Light theme' },
+  { id: 'dark', icon: 'dark_mode', label: 'Dark theme' },
 ]
 
-export function LightSwitch({ value, onChange }: { value: LightPreset; onChange: (v: LightPreset) => void }) {
-  const index = PRESETS.findIndex((p) => p.id === value)
+/** Light / dark for the app chrome only; the map's own light lives in the Layers popover. */
+export function ThemeSwitch({ value, onChange }: { value: UiTheme; onChange: (v: UiTheme) => void }) {
+  const index = THEMES.findIndex((p) => p.id === value)
   return (
-    <Glass className="pill segmented float float--bl" bezel={16} refraction={32} style={{ ['--i' as string]: index }}>
+    <Glass className="pill segmented theme-switch float float--bl" bezel={16} refraction={32} style={{ ['--i' as string]: index }} role="group" aria-label="Interface theme">
       <span className="seg-thumb" aria-hidden="true" />
-      {PRESETS.map((p) => (
+      {THEMES.map((p) => (
         <button
           key={p.id}
           className={`seg ${p.id === value ? 'is-on' : ''}`}
@@ -135,7 +206,14 @@ export function LightSwitch({ value, onChange }: { value: LightPreset; onChange:
   )
 }
 
-export function MapControls({ map, onToast }: { map: mapboxgl.Map | null; onToast: (m: string) => void }) {
+type MapControlsProps = {
+  map: mapboxgl.Map | null
+  onToast: (m: string) => void
+  measuring: boolean
+  onMeasure: (on: boolean) => void
+}
+
+export function MapControls({ map, onToast, measuring, onMeasure }: MapControlsProps) {
   const needle = useRef<HTMLSpanElement>(null)
   const me = useRef<mapboxgl.Marker | null>(null)
   const [locating, setLocating] = useState(false)
@@ -191,6 +269,15 @@ export function MapControls({ map, onToast }: { map: mapboxgl.Map | null; onToas
       </button>
       <button className={`icon-btn ${locating ? 'is-busy' : ''}`} aria-label="My location" title="My location" onClick={locate}>
         <Icon name="my_location" />
+      </button>
+      <button
+        className={`icon-btn ${measuring ? 'is-on' : ''}`}
+        aria-label="Measure distance"
+        aria-pressed={measuring}
+        title="Measure distance"
+        onClick={() => onMeasure(!measuring)}
+      >
+        <Icon name="straighten" fill={measuring} />
       </button>
       <span className="divider" />
       <button className="icon-btn" aria-label="Zoom out" onClick={() => map?.zoomOut({ duration: 350 })}>
