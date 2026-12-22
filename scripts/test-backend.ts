@@ -23,7 +23,8 @@ function check(cond: unknown, label: string) {
 
 async function signUp(name: string): Promise<{ db: SupabaseClient; id: string; email: string; username: string }> {
   const email = `maper-test-${run}-${name}@example.com`
-  const password = `pw-${run}-${name}-Xy9`
+  // Random per run: these accounts are deleted at the end, and nothing credential-like lives in the repo.
+  const password = crypto.randomUUID()
   const db = createClient(url, publishable, { auth: { persistSession: false, autoRefreshToken: false } })
   const { data, error } = await db.auth.signUp({ email, password, options: { data: { username: `t${run}${name}` } } })
   if (error || !data.session) throw new Error(`sign up ${name}: ${error?.message ?? 'no session (is email confirmation off?)'}`)
