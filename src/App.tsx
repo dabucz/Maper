@@ -5,10 +5,18 @@ import { SearchPill, type Chip } from './components/SearchPill'
 import { ThemeSwitch, MapControls, Toast, TopActions, type Popover } from './components/Controls'
 import { PlacePanel } from './components/PlacePanel'
 import { MeasureTool } from './components/MeasureTool'
+import { InspectTool } from './components/InspectTool'
+import type { Target as InspectTarget } from './inspect'
+import { TrailsLayer } from './components/TrailsLayer'
+import { ShareTrailDialog, TrailCard, TrailEditor, type TrailDraft } from './components/Trails'
+import type { LngLat } from './measure'
 import { AccountMenu } from './components/AccountMenu'
 import { ListDialog, ListPicker, PlaceEditor, SharePlaceDialog } from './components/Dialogs'
 import { categoriesIn, PIN_COLORS, SHOWCASE, type Place } from './places'
 import { useAccount } from './account'
+import { useShowOnMap } from './climbing'
+import { ClimbingLayer } from './components/ClimbingLayer'
+import { ShowOnMap } from './components/ShowOnMap'
 
 /** UI chrome theme (bottom-left switch). */
 export type UiTheme = 'light' | 'dark'
@@ -23,6 +31,8 @@ export type Dialog =
   | { type: 'sharePlace'; placeId: string }
   | { type: 'lists'; placeId: string }
   | { type: 'list'; listId: string }
+  | ({ type: 'trail' } & TrailDraft)
+  | { type: 'shareTrail'; trailId: string }
 
 function stored<T extends string>(key: string, fallback: T, allowed: readonly T[]): T {
   const v = localStorage.getItem(key) as T | null
@@ -45,9 +55,14 @@ function storedSatLayers(): SatLayers {
   }
 }
 
+/** Trails hidden from the map (Show on map): a stable empty list. */
+const NO_TRAILS: never[] = []
+
 export default function App() {
   const account = useAccount()
   const { places, lists } = account
+  // Layers → Show on map: which pins, trails and climbing spots are drawn.
+  const [show, setShow] = useShowOnMap()
   const [map, setMap] = useState<MapboxMap | null>(null)
   const [selected, setSelected] = useState<Place | null>(null)
   const [uiTheme, setUiTheme] = useState<UiTheme>(() => stored<UiTheme>('maper.theme', legacyDark ? 'dark' : 'light', ['light', 'dark']))
@@ -60,6 +75,12 @@ export default function App() {
   const [popover, setPopover] = useState<Popover>(null)
   const [dialog, setDialog] = useState<Dialog | null>(null)
   const [measuring, setMeasuring] = useState(false)
+  // Inspect mode and the spot being inspected (cleared first by Escape, then the mode).
+  const [inspecting, setInspecting] = useState(false)
+  const [inspectAt, setInspectAt] = useState<InspectTarget | null>(null)
+  // Trails: the open trail card (`fly` set = fly the camera to it) and a trail route being edited in measure mode.
+  const [trailOpen, setTrailOpen] = useState<{ id: string; fly: number } | null>(null)
+  const [routeEdit, setRouteEdit] = useState<{ key: number; id: string; name: string; points: LngLat[]; closed: boolean } | null>(null)
   const toastTimer = useRef<number | undefined>(undefined)
 
   const showToast = useCallback((m: string) => {
@@ -121,12 +142,49 @@ export default function App() {
       if (e.key !== 'Escape') return
       if (dialog) setDialog(null)
       else if (popover) setPopover(null)
+      else if (inspectAt) setInspectAt(null)
+      else if (inspecting) setInspecting(false)
       else if (measuring) setMeasuring(false)
+      else if (trailOpen) setTrailOpen(null)
       else setSelected(null)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [dialog, popover, measuring])
+  }, [dialog, popover, measuring, trailOpen, inspecting, inspectAt])
+
+  // Inspect and measure are exclusive: turning one on turns the other off. Leaving inspect drops its card.
+  useEffect(() => {
+    if (measuring) setInspecting(false)
+  }, [measuring])
+  useEffect(() => {
+    if (inspecting) setMeasuring(false)
+    else setInspectAt(null)
+  }, [inspecting])
+
+  // A trail card shares the screen with neither a place nor measuring; leaving measure mode ends a route edit.
+  const openTrail = account.trails.find((t) => t.id === trailOpen?.id) ?? null
+  const showTrail = useCallback((id: string | null, fly = false) => {
+    setTrailOpen(id ? { id, fly: fly ? Date.now() : 0 } : null)
+    if (id) setSelected(null)
+  }, [])
+  useEffect(() => {
+    if (selected) setTrailOpen(null)
+  }, [selected])
+  useEffect(() => {
+    if (measuring) setTrailOpen(null)
+    else setRouteEdit(null)
+  }, [measuring])
+  const saveAsTrail = useCallback(
+    (s: { points: LngLat[]; closed: boolean }) => {
+      if (!account.signedIn) {
+        showToast('Sign in to save trails')
+        setPopover('account')
+        return
+      }
+      setDialog({ type: 'trail', points: s.points, closed: s.closed, trailId: routeEdit?.id })
+    },
+    [account.signedIn, showToast, routeEdit?.id],
+  )
 
   // Chips: who it's from, then lists, then categories.
   const chips = useMemo<Chip[]>(() => {
@@ -154,6 +212,11 @@ export default function App() {
     const cat = activeFilter.slice(4)
     return (p: Place) => p.category.id === cat
   }, [activeFilter, lists])
+  // Pins on the map: the chip filter, then the Show on map toggles (search still finds hidden places).
+  const pinFilter = useMemo(() => {
+    if (!account.signedIn || (show.mine && show.shared)) return predicate
+    return (p: Place) => (p.kind === 'mine' ? show.mine : p.kind === 'shared' ? show.shared : true) && (!predicate || predicate(p))
+  }, [predicate, show.mine, show.shared, account.signedIn])
 
   const addAt = useCallback(
     (at: AddAt) => {
@@ -187,7 +250,7 @@ export default function App() {
           satLayers={satLayers}
           mapType={mapType}
           terrain={terrain}
-          filter={predicate}
+          filter={pinFilter}
           onReady={setMap}
           onSelect={setSelected}
         />
@@ -205,6 +268,7 @@ export default function App() {
         satLayers={satLayers}
         onSatLayers={setSatLayers}
         focus={selected ?? places[0] ?? SHOWCASE[0]}
+        showOnMap={<ShowOnMap show={show} onChange={setShow} signedIn={account.signedIn} />}
         popover={popover}
         onPopover={setPopover}
         avatar={account.profile ? (account.profile.display_name || account.profile.username).slice(0, 1).toUpperCase() : null}
@@ -221,12 +285,42 @@ export default function App() {
               setPopover(null)
               setDialog(d)
             }}
+            onTrail={(id) => {
+              setPopover(null)
+              showTrail(id, true)
+            }}
           />
         }
       />
       <ThemeSwitch value={uiTheme} onChange={setUiTheme} />
-      <MapControls map={map} onToast={showToast} measuring={measuring} onMeasure={setMeasuring} />
-      <MeasureTool map={map} active={measuring} onExit={() => setMeasuring(false)} />
+      <MapControls map={map} onToast={showToast} measuring={measuring} onMeasure={setMeasuring} inspecting={inspecting} onInspect={setInspecting} />
+      <InspectTool map={map} active={inspecting} target={inspectAt} onTarget={setInspectAt} onExit={() => setInspecting(false)} onToast={showToast} />
+      <MeasureTool map={map} active={measuring} onExit={() => setMeasuring(false)} onSave={saveAsTrail} seed={routeEdit} editing={routeEdit?.name ?? null} />
+      <TrailsLayer map={map} trails={show.trails ? account.trails : NO_TRAILS} selectedId={openTrail?.id ?? null} interactive={!measuring && !inspecting} onPick={showTrail} />
+      <ClimbingLayer
+        map={map}
+        account={account}
+        show={show}
+        interactive={!measuring && !inspecting}
+        covered={selected !== null || openTrail !== null}
+        onOpenPlace={setSelected}
+        onToast={showToast}
+      />
+      <TrailCard
+        trail={openTrail}
+        fly={trailOpen?.fly ?? 0}
+        map={map}
+        account={account}
+        onClose={() => setTrailOpen(null)}
+        onEditRoute={(t) => {
+          setRouteEdit({ key: Date.now(), id: t.id, name: t.name, points: t.points, closed: t.closed })
+          setMeasuring(true)
+          showToast(`Editing “${t.name}”: drag, add or remove points, then save`)
+        }}
+        onDetails={(t) => setDialog({ type: 'trail', points: t.points, closed: t.closed, trailId: t.id })}
+        onShare={(t) => setDialog({ type: 'shareTrail', trailId: t.id })}
+        onToast={showToast}
+      />
       <PlacePanel
         place={selected}
         places={places}
@@ -266,6 +360,19 @@ export default function App() {
           setFilter(`list:${id}`)
         }}
       />
+      <TrailEditor
+        open={dialog?.type === 'trail'}
+        draft={dialog?.type === 'trail' ? dialog : null}
+        account={account}
+        onClose={close}
+        onToast={showToast}
+        onSaved={(id) => {
+          close()
+          setMeasuring(false)
+          showTrail(id)
+        }}
+      />
+      <ShareTrailDialog open={dialog?.type === 'shareTrail'} trailId={dialog?.type === 'shareTrail' ? dialog.trailId : null} account={account} onClose={close} onToast={showToast} />
       <Toast message={toast} />
     </div>
   )

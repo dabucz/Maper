@@ -2,6 +2,8 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Glass, Icon } from './Glass'
 import type { Account } from '../account'
 import type { Dialog } from '../App'
+import { formatDistance } from '../places'
+import { trailKm } from '../trails'
 
 type Props = {
   account: Account
@@ -9,9 +11,11 @@ type Props = {
   onToast: (m: string) => void
   onFilter: (f: string) => void
   onDialog: (d: Dialog) => void
+  /** Open a trail's card and fly to it. */
+  onTrail: (id: string) => void
 }
 
-export function AccountMenu({ account, open, onToast, onFilter, onDialog }: Props) {
+export function AccountMenu({ account, open, onToast, onFilter, onDialog, onTrail }: Props) {
   return (
     <Glass className={`layers account-menu ${open ? 'is-open' : ''}`} bezel={20} refraction={40} inert={!open} aria-label="Account">
       {!account.enabled ? (
@@ -19,7 +23,7 @@ export function AccountMenu({ account, open, onToast, onFilter, onDialog }: Prop
       ) : !account.authReady ? (
         <div className="menu-loading"><Icon name="progress_activity" className="spin" /></div>
       ) : account.signedIn ? (
-        <SignedIn account={account} open={open} onToast={onToast} onFilter={onFilter} onDialog={onDialog} />
+        <SignedIn account={account} open={open} onToast={onToast} onFilter={onFilter} onDialog={onDialog} onTrail={onTrail} />
       ) : (
         <SignInForm account={account} onToast={onToast} />
       )}
@@ -94,7 +98,7 @@ function SignInForm({ account, onToast }: { account: Account; onToast: (m: strin
   )
 }
 
-function SignedIn({ account, open, onToast, onFilter, onDialog }: Props) {
+function SignedIn({ account, open, onToast, onFilter, onDialog, onTrail }: Props) {
   const { profile, places, lists } = account
   const [editing, setEditing] = useState(false)
   const [username, setUsername] = useState('')
@@ -223,6 +227,31 @@ function SignedIn({ account, open, onToast, onFilter, onDialog }: Props) {
                 </button>
                 <button className="icon-btn sm" aria-label={`${l.name} settings`} onClick={() => onDialog({ type: 'list', listId: l.id })}>
                   <Icon name={l.mine ? 'person_add' : 'more_horiz'} />
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      </div>
+
+      <div className="menu-section">
+        <div className="layers-head">Trails</div>
+        {account.trails.length === 0 && <p className="menu-note">Draw a route with the ruler (bottom right), then save it as a trail.</p>}
+        <ul className="list-rows">
+          {account.trails.map((t) => {
+            const people = account.trailShares[t.id]?.length ?? 0
+            return (
+              <li key={t.id}>
+                <button className="list-row" style={{ ['--c' as string]: t.color }} onClick={() => onTrail(t.id)}>
+                  <span className="suggest-icon"><Icon name={t.mine ? (t.closed ? 'cycle' : 'route') : 'group'} /></span>
+                  <span className="suggest-text">
+                    <strong>{t.name}</strong>
+                    <small>
+                      {formatDistance(trailKm(t))}
+                      {t.closed ? ' loop' : ''}
+                      {t.mine ? (people ? ` · shared with ${people}` : '') : ` · from @${t.owner.username}`}
+                    </small>
+                  </span>
                 </button>
               </li>
             )

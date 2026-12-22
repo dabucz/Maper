@@ -32,6 +32,8 @@ type TopProps = {
   satLayers: SatLayers
   onSatLayers: (s: SatLayers) => void
   focus: Place
+  /** "Show on map" section (ShowOnMap.tsx), last in the Layers popover. */
+  showOnMap?: ReactNode
 }
 
 const MAP_LIGHTS: { id: MapLight; icon: string; label: string }[] = [
@@ -45,7 +47,7 @@ const SAT_LAYERS: { id: keyof SatLayers; icon: string; label: string }[] = [
   { id: 'borders', icon: 'border_style', label: 'Borders' },
 ]
 
-export function TopActions({ map, popover, onPopover, avatar, accountPanel, mapType, onMapType, terrain, onTerrain, mapLight, onMapLight, satLayers, onSatLayers, focus }: TopProps) {
+export function TopActions({ map, popover, onPopover, avatar, accountPanel, mapType, onMapType, terrain, onTerrain, mapLight, onMapLight, satLayers, onSatLayers, focus, showOnMap }: TopProps) {
   const [is3d, setIs3d] = useState(true)
   // Light presets and overlays belong to the Mapbox Standard styles; the Google raster tiles have neither.
   const hasLight = mapType !== 'google'
@@ -174,6 +176,7 @@ export function TopActions({ map, popover, onPopover, avatar, accountPanel, mapT
             </div>
           </div>
         </div>
+        {showOnMap}
       </Glass>
       {accountPanel}
     </div>
@@ -211,9 +214,11 @@ type MapControlsProps = {
   onToast: (m: string) => void
   measuring: boolean
   onMeasure: (on: boolean) => void
+  inspecting: boolean
+  onInspect: (on: boolean) => void
 }
 
-export function MapControls({ map, onToast, measuring, onMeasure }: MapControlsProps) {
+export function MapControls({ map, onToast, measuring, onMeasure, inspecting, onInspect }: MapControlsProps) {
   const needle = useRef<HTMLSpanElement>(null)
   const me = useRef<mapboxgl.Marker | null>(null)
   const [locating, setLocating] = useState(false)
@@ -257,36 +262,50 @@ export function MapControls({ map, onToast, measuring, onMeasure }: MapControlsP
     )
   }
 
+  // Map tools (measure, inspect) get their own small pill: beside the controls on desktop, a row up on phones.
   return (
-    <Glass className="pill float float--br" bezel={16} refraction={32}>
-      <button className="icon-btn" aria-label="Reset north" title="Reset north" onClick={() => map?.resetNorthPitch({ duration: 900 })}>
-        <span className="compass" ref={needle}>
-          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
-            <path d="M12 3l3.2 9H8.8z" fill="#f2564b" />
-            <path d="M12 21l-3.2-9h6.4z" fill="currentColor" opacity=".55" />
-          </svg>
-        </span>
-      </button>
-      <button className={`icon-btn ${locating ? 'is-busy' : ''}`} aria-label="My location" title="My location" onClick={locate}>
-        <Icon name="my_location" />
-      </button>
-      <button
-        className={`icon-btn ${measuring ? 'is-on' : ''}`}
-        aria-label="Measure distance"
-        aria-pressed={measuring}
-        title="Measure distance"
-        onClick={() => onMeasure(!measuring)}
-      >
-        <Icon name="straighten" fill={measuring} />
-      </button>
-      <span className="divider" />
-      <button className="icon-btn" aria-label="Zoom out" onClick={() => map?.zoomOut({ duration: 350 })}>
-        <Icon name="remove" />
-      </button>
-      <button className="icon-btn" aria-label="Zoom in" onClick={() => map?.zoomIn({ duration: 350 })}>
-        <Icon name="add" />
-      </button>
-    </Glass>
+    <div className="map-controls float float--br">
+      <Glass className="pill tools-pill" bezel={16} refraction={32} role="group" aria-label="Map tools">
+        <button
+          className={`icon-btn ${measuring ? 'is-on' : ''}`}
+          aria-label="Measure distance"
+          aria-pressed={measuring}
+          title="Measure distance"
+          onClick={() => onMeasure(!measuring)}
+        >
+          <Icon name="straighten" fill={measuring} />
+        </button>
+        <button
+          className={`icon-btn ${inspecting ? 'is-on' : ''}`}
+          aria-label="Inspect the map"
+          aria-pressed={inspecting}
+          title="Inspect: click anything for its name, elevation and Wikipedia article"
+          onClick={() => onInspect(!inspecting)}
+        >
+          <Icon name="travel_explore" fill={inspecting} />
+        </button>
+      </Glass>
+      <Glass className="pill" bezel={16} refraction={32}>
+        <button className="icon-btn" aria-label="Reset north" title="Reset north" onClick={() => map?.resetNorthPitch({ duration: 900 })}>
+          <span className="compass" ref={needle}>
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+              <path d="M12 3l3.2 9H8.8z" fill="#f2564b" />
+              <path d="M12 21l-3.2-9h6.4z" fill="currentColor" opacity=".55" />
+            </svg>
+          </span>
+        </button>
+        <button className={`icon-btn ${locating ? 'is-busy' : ''}`} aria-label="My location" title="My location" onClick={locate}>
+          <Icon name="my_location" />
+        </button>
+        <span className="divider" />
+        <button className="icon-btn" aria-label="Zoom out" onClick={() => map?.zoomOut({ duration: 350 })}>
+          <Icon name="remove" />
+        </button>
+        <button className="icon-btn" aria-label="Zoom in" onClick={() => map?.zoomIn({ duration: 350 })}>
+          <Icon name="add" />
+        </button>
+      </Glass>
+    </div>
   )
 }
 

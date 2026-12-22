@@ -972,7 +972,10 @@ section h2 { font-size: 16px; font-weight: 500; margin: 14px 12px 10px; }
 .form-error { margin: -2px 4px 10px; font-size: 13px; color: var(--red); }
 .inline-form { margin-bottom: 4px; }
 .inline-form.row .field { margin-bottom: 0; }
-.inline-form.row { margin-bottom: 10px; }
+.inline-form.row { margin-bottom: 10px; gap: 10px; }
+/* Buttons beside a field match its height. */
+.inline-form.row .btn { height: 48px; border-radius: 16px; padding: 0 18px; }
+.inline-form.row .btn:hover { border-radius: 12px; }
 
 /* Buttons */
 .btn {
@@ -1013,7 +1016,9 @@ section h2 { font-size: 16px; font-weight: 500; margin: 14px 12px 10px; }
 .text-btn:hover { background: var(--hover); }
 .text-btn.danger { color: var(--red); }
 .text-btn.is-armed { background: color-mix(in srgb, var(--red) 16%, transparent); }
-.btn:focus-visible, .text-btn:focus-visible, .list-row:focus-visible, .swatch-btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.btn:focus-visible, .text-btn:focus-visible, .swatch-btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+/* Rows get an inset ring that follows their own corners. */
+.list-row:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--primary); }
 
 /* Sign in / create account switch */
 .seg-tabs { position: relative; display: grid; grid-template-columns: 1fr 1fr; padding: 4px; margin-bottom: 12px; border-radius: 18px; background: var(--hover); box-shadow: inset 0 0 0 1px var(--line); }
@@ -1042,6 +1047,13 @@ section h2 { font-size: 16px; font-weight: 500; margin: 14px 12px 10px; }
 
 .menu-section { border-top: 1px solid var(--line); padding-top: 10px; margin-top: 4px; }
 .list-rows, .people, .checks { list-style: none; margin: 0; padding: 0; }
+/* List picker: spaced rows, the ticked ones tinted, then the "new list" form set apart. */
+.checks { display: flex; flex-direction: column; gap: 4px; margin: 2px 0 6px; }
+.checks .list-row { padding: 8px 12px 8px 8px; }
+.checks .list-row[aria-pressed='true'] { background: var(--tonal); }
+.checks .list-row[aria-pressed='true']:hover { background: color-mix(in srgb, var(--primary) 18%, transparent); }
+.picker-new { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 4px; }
+.picker-new .inline-form.row { margin-bottom: 0; }
 .list-rows li { display: flex; align-items: center; gap: 2px; }
 .list-row {
   flex: 1;
@@ -1273,6 +1285,22 @@ section h2 { font-size: 16px; font-weight: 500; margin: 14px 12px 10px; }
 .measure-total { font-size: 18px; font-weight: 600; line-height: 1.25; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .measure-detail { font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
 .measure .icon-btn:disabled { opacity: 0.38; pointer-events: none; }
+.measure-key { font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); margin-right: 6px; vertical-align: 2px; }
+.measure-total, .measure-detail { overflow: hidden; text-overflow: ellipsis; }
+.measure.is-closed .measure-icon { color: #fff; background: #4285f4; }
+
+/* "Click to close" over the first dot. */
+.measure-tip {
+  padding: 4px 9px;
+  border-radius: 8px;
+  font: 500 12px/1.25 var(--font);
+  color: #1b1c1f;
+  white-space: nowrap;
+  background: #fff;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+  animation: fade-in 0.15s var(--ease-emph);
+}
 
 /* Leg lengths on the map (Mapbox markers). */
 .measure-label {
@@ -1304,3 +1332,437 @@ section h2 { font-size: 16px; font-weight: 500; margin: 14px 12px 10px; }
   .measure-text { flex: 1; min-width: 0; }
   .measure-count { display: none; }
 }
+
+/* ───── Trails ───── */
+/* Trail card: left column under the search pill on desktop, a bottom sheet on phones. */
+.trail-card {
+  position: absolute;
+  z-index: 13;
+  left: var(--gap);
+  top: calc(var(--gap) + 118px);
+  width: min(380px, calc(100% - var(--gap) * 2));
+  max-height: calc(100% - var(--gap) * 3 - 118px - 56px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding: 14px 14px 10px;
+  border-radius: 28px;
+  opacity: 0;
+  filter: blur(6px);
+  pointer-events: none;
+  transform: translateX(-24px) scale(0.96);
+  transform-origin: top left;
+  transition: transform 0.7s var(--spring), opacity 0.3s var(--ease-emph), filter 0.3s var(--ease-emph), background 0.6s var(--ease-emph), box-shadow 0.6s var(--ease-emph);
+}
+.trail-card.is-open { opacity: 1; filter: none; pointer-events: auto; transform: none; }
+.trail-head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.trail-title { flex: 1; min-width: 0; }
+.trail-title h2 { margin: 0; font-size: 20px; font-weight: 500; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variation-settings: 'opsz' 28; }
+.trail-title small { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+.trail-title small .msr { font-size: 16px; }
+.trail-tag { padding: 1px 7px; border-radius: 6px; font-size: 11.5px; font-weight: 600; color: var(--primary); background: var(--tonal); }
+
+.trail-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-bottom: 4px; }
+.trail-stats > div { display: flex; flex-direction: column; gap: 1px; padding: 8px 12px; border-radius: 16px; background: var(--hover); box-shadow: inset 0 0 0 1px var(--line); }
+.trail-stats strong { display: flex; align-items: center; gap: 2px; font-size: 18px; font-weight: 500; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.trail-stats strong .msr { font-size: 17px; color: var(--muted); }
+.trail-stats strong.is-loading { color: var(--muted); }
+.trail-stats span { font-size: 12px; color: var(--muted); }
+.editor .trail-stats { margin-bottom: 10px; }
+
+/* Elevation profile */
+.trail-chart { position: relative; height: 112px; margin: 10px 0 2px; }
+.trail-chart svg { display: block; overflow: visible; touch-action: pan-y; cursor: crosshair; }
+.trail-chart-grid { stroke: var(--line); stroke-width: 1; }
+.trail-chart-axis { fill: var(--muted); font-size: 10.5px; font-variant-numeric: tabular-nums; }
+.trail-chart-cross { stroke: var(--muted); stroke-width: 1; }
+.trail-chart-dot { stroke: var(--bg); stroke-width: 2; }
+.trail-chart-tip {
+  position: absolute;
+  top: -8px;
+  transform: translate(-50%, -100%);
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  padding: 4px 9px;
+  border-radius: 10px;
+  font-size: 12px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  background: var(--panel-tint);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3), inset 0 0 0 1px var(--line);
+  pointer-events: none;
+}
+.trail-chart-tip strong { font-weight: 600; }
+.trail-chart-tip span { color: var(--muted); }
+.trail-chart--empty { display: grid; place-items: center; border-radius: 16px; font-size: 13px; color: var(--muted); background: var(--hover); }
+.trail-chart--empty.is-loading { background: linear-gradient(90deg, var(--hover), var(--press), var(--hover)) 0 0 / 200% 100%; animation: shimmer 1.4s linear infinite; }
+.trail-range { margin: 6px 2px 0; font-size: 12px; line-height: 1.4; color: var(--muted); }
+.trail-notes { margin: 10px 2px 0; font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.trail-actions { padding: 14px 0 6px; }
+.trail-foot { display: flex; justify-content: center; padding-top: 2px; border-top: 1px solid var(--line); margin-top: 6px; padding-top: 8px; }
+
+/* The profile's hovered point, on the map. */
+.trail-hover-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #4285f4;
+  box-shadow: 0 0 0 3px #fff, 0 2px 8px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+}
+
+@media (max-width: 760px) {
+  .trail-card {
+    z-index: 15;
+    top: auto;
+    bottom: var(--gap);
+    left: var(--gap);
+    width: calc(100% - var(--gap) * 2);
+    max-height: 64vh;
+    transform: translateY(calc(100% + var(--gap) * 2));
+    transform-origin: bottom center;
+  }
+  .trail-card.is-open { transform: none; }
+  /* Room for the save button in the measure readout. */
+  .measure-icon { display: none; }
+}
+
+/* ───── Inspect tool ───── */
+/* A magnifier cursor (hotspot in the lens) while inspecting. */
+.map.is-inspecting .mapboxgl-canvas-container.mapboxgl-interactive,
+.map.is-inspecting .mapboxgl-canvas-container.mapboxgl-interactive:active,
+.map.is-inspecting .pin {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cg fill='none' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7' stroke='%23000' stroke-opacity='.5' stroke-width='5'/%3E%3Cpath d='M16.5 16.5l7 7' stroke='%23000' stroke-opacity='.5' stroke-width='6'/%3E%3Ccircle cx='11' cy='11' r='7' stroke='%23fff' stroke-width='2.5'/%3E%3Cpath d='M16.5 16.5l7 7' stroke='%23fff' stroke-width='3.5'/%3E%3C/g%3E%3Ccircle cx='11' cy='11' r='1.6' fill='%23fff'/%3E%3C/svg%3E") 11 11, zoom-in;
+}
+
+/* Bottom-right: the tools pill (measure, inspect) beside the map controls. */
+.map-controls { display: flex; align-items: flex-end; gap: 8px; }
+
+/* The inspected spot. */
+.inspect-dot {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #4285f4;
+  box-shadow: 0 0 0 3px #fff, 0 2px 8px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+  animation: inspect-pop 0.5s var(--spring-bouncy) both;
+}
+.inspect-dot::after {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border-radius: 50%;
+  animation: inspect-ping 1.8s var(--ease-out) 0.3s infinite;
+}
+
+/* Desktop: InspectTool places this beside the dot and sets --inspect-max to the room between the chrome. */
+.inspect-anchor { position: absolute; z-index: 11; top: 0; left: 0; will-change: transform; }
+
+.inspect-card {
+  width: 340px;
+  max-height: min(600px, var(--inspect-max, 560px));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 28px;
+  background: var(--panel-tint);
+  font: 14px/1.4 var(--font);
+  text-align: left;
+  animation: inspect-in 0.55s var(--spring) both;
+}
+.inspect-scroll { overflow-y: auto; overscroll-behavior: contain; padding: 10px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+
+.inspect-head { display: flex; align-items: flex-start; gap: 12px; padding: 4px 2px 10px 4px; }
+.inspect-badge {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 15px;
+  display: grid;
+  place-items: center;
+  color: var(--on-primary-c);
+  background: var(--primary-c);
+}
+.inspect-titles { flex: 1; min-width: 0; padding-top: 1px; }
+.inspect-kind { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 500; color: var(--muted); }
+.inspect-ref { padding: 1px 7px; border-radius: 6px; font-size: 11.5px; font-weight: 700; color: var(--primary); background: var(--tonal); }
+.inspect-title { margin: 2px 0 0; font-size: 20px; font-weight: 500; line-height: 1.2; overflow-wrap: anywhere; }
+.inspect-alt { margin-top: 3px; font-size: 13.5px; color: var(--muted); overflow-wrap: anywhere; }
+.inspect-close { flex: none; margin: -2px -2px 0 0; }
+.inspect-card .skeleton { vertical-align: middle; }
+
+/* Wikipedia summary: thumbnail, short description, a few lines of the extract. */
+.inspect-wiki {
+  display: flex;
+  gap: 12px;
+  margin: 0 0 4px;
+  padding: 12px;
+  border-radius: 20px;
+  color: inherit;
+  text-decoration: none;
+  background: var(--hover);
+  transition: background 0.2s, transform 0.45s var(--spring-bouncy);
+}
+a.inspect-wiki:hover { background: var(--press); }
+a.inspect-wiki:active { transform: scale(0.98); transition-duration: 0.12s; }
+.inspect-wiki-thumb { flex: none; width: 72px; height: 72px; border-radius: 14px; object-fit: cover; background: var(--hover); }
+.inspect-wiki-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.inspect-wiki-about { font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.inspect-wiki-desc { font-size: 13.5px; font-weight: 600; }
+.inspect-wiki-extract {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.inspect-wiki-src { display: inline-flex; align-items: center; gap: 5px; margin-top: 2px; font-size: 12.5px; font-weight: 500; color: var(--primary); }
+.inspect-wiki-src .msr { font-size: 16px; }
+.inspect-wiki-src .inspect-ext { font-size: 14px; opacity: 0.8; }
+.inspect-wiki.is-loading .inspect-wiki-thumb { animation: shimmer-o 1.2s ease-in-out infinite alternate; }
+.inspect-wiki.is-loading .skeleton { display: block; height: 10px; }
+
+.inspect-info { padding: 2px 0; }
+.inspect-info li { gap: 14px; padding: 9px 10px; border-radius: 14px; font-size: 13.5px; }
+.inspect-info li > .msr { font-size: 20px; }
+.inspect-info strong { font-weight: 600; }
+.inspect-links { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 2px 2px; }
+.inspect-links .chip { height: 32px; padding: 0 12px 0 9px; font-size: 13px; color: inherit; text-decoration: none; }
+
+/* Mode readout: where the measure readout sits (the two modes never show together). */
+.inspect-bar {
+  position: absolute;
+  z-index: 12;
+  left: 50%;
+  bottom: var(--gap);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  width: max-content;
+  max-width: calc(100% - var(--gap) * 2);
+  height: 60px;
+  padding: 6px 6px 6px 8px;
+  border-radius: var(--r-pill);
+  opacity: 0;
+  filter: blur(6px);
+  pointer-events: none;
+  transform: translate(-50%, 24px) scale(0.94);
+  transition: transform 0.8s var(--spring), opacity 0.35s var(--ease-emph), filter 0.35s var(--ease-emph), left var(--morph-close), bottom var(--morph-close),
+    background 0.6s var(--ease-emph), box-shadow 0.6s var(--ease-emph);
+}
+.inspect-bar.is-on { opacity: 1; filter: none; pointer-events: auto; transform: translate(-50%, 0); }
+.inspect-bar.is-covered { opacity: 0; filter: blur(6px); pointer-events: none; transform: translate(-50%, 24px) scale(0.94); }
+.app.is-open .inspect-bar {
+  left: calc(var(--open-left) + (100% - var(--open-left) - var(--gap)) / 2);
+  bottom: calc(var(--gap) * 2 + 72px);
+  transition-property: transform, opacity, filter, left, bottom, background, box-shadow;
+  transition-duration: 0.8s, 0.35s, 0.35s, var(--morph-open), var(--morph-open), 0.6s, 0.6s;
+}
+.inspect-bar-icon {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  margin-right: 8px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: var(--primary);
+  background: var(--tonal);
+}
+.inspect-bar-text { min-width: 0; margin-right: 10px; }
+.inspect-bar-title { font-size: 16px; font-weight: 600; line-height: 1.25; }
+.inspect-bar-detail { font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+@keyframes inspect-in { from { opacity: 0; transform: translateY(10px) scale(0.94); filter: blur(4px); } }
+@keyframes inspect-pop { from { transform: scale(0.2); opacity: 0; } }
+@keyframes inspect-ping {
+  0% { box-shadow: 0 0 0 0 rgba(66, 133, 244, 0.55); }
+  100% { box-shadow: 0 0 0 18px rgba(66, 133, 244, 0); }
+}
+@keyframes inspect-sheet-in { from { transform: translateY(calc(100% + var(--gap) * 2)); } }
+
+@media (min-width: 761px) and (max-width: 1100px) {
+  .inspect-bar { bottom: calc(var(--gap) + 68px); }
+}
+@media (min-width: 1101px) {
+  .app:not(.is-open):has(.inspect-bar.is-on) .toast { bottom: calc(var(--gap) + 76px); }
+}
+/*
+ * The tools pill makes the bottom-right group 64px wider, so up to 1240px the measure readout (about 440px with its
+ * save button) would touch it: sit above the pills there too, as on narrower desktops, with the toast in the pill row.
+ */
+@media (min-width: 1101px) and (max-width: 1240px) {
+  .measure { bottom: calc(var(--gap) + 68px); }
+  .app:not(.is-open):has(.measure.is-on) .toast { bottom: calc(var(--gap) + 8px); }
+}
+@media (max-width: 760px) {
+  /* Phones: the tools pill goes a row up, left of the 3D / Layers / account pill (159px wide) that sits there. */
+  .tools-pill { position: absolute; right: calc(159px + 8px); bottom: calc(100% + 10px); }
+  .inspect-bar { width: calc(100% - var(--gap) * 2); bottom: calc(var(--gap) + 132px); padding-left: 6px; }
+  .inspect-bar-text { flex: 1; }
+  .app.is-open .inspect-bar { left: 50%; bottom: calc(56vh + var(--gap) * 3); }
+  /* The card becomes a bottom sheet over the bottom chrome. */
+  .inspect-card.is-sheet {
+    position: absolute;
+    z-index: 30;
+    left: var(--gap);
+    right: var(--gap);
+    bottom: var(--gap);
+    width: auto;
+    max-height: 62vh;
+    animation: inspect-sheet-in 0.6s var(--spring) both;
+  }
+  .app.is-open .inspect-card.is-sheet { max-height: calc(56vh - var(--gap)); }
+}
+/* Textareas don't inherit the UI font by default (the place editor's notes had the same issue). */
+.field textarea { font-family: inherit; color: inherit; line-height: 1.45; }
+
+/* ───── Climbing overlay ───── */
+/* Layers → Show on map: compact chips for the account layers, then the Climbing switch with kind chips. */
+.show-on-map { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.show-on-map .layers-head { padding-bottom: 0; }
+.show-chips { padding-top: 8px; }
+.show-chips[inert] { opacity: 0.4; }
+.climb-toggle { margin-top: 10px; }
+.climb-toggle .grow { display: flex; flex-direction: column; line-height: 1.25; }
+.climb-toggle small { font-size: 11.5px; color: var(--muted); }
+.climb-toggle.is-disabled { cursor: default; }
+.climb-toggle.is-disabled > .msr, .climb-toggle.is-disabled .switch { opacity: 0.4; }
+.climb-chip-dot { flex: none; width: 10px; height: 10px; border-radius: 3px; background: #f4511e; box-shadow: 0 0 0 1.5px #fff; transition: transform 0.4s var(--spring-bouncy), opacity 0.3s; }
+.climb-chip--crags .climb-chip-dot { clip-path: polygon(50% 0, 100% 100%, 0 100%); border-radius: 0; box-shadow: none; width: 11px; }
+.climb-chip--boulders .climb-chip-dot { background: #8e24aa; border-radius: 50%; }
+.climb-chip--ferratas .climb-chip-dot { background: linear-gradient(135deg, #2e7d32 25%, #1565c0 25% 50%, #c62828 50% 75%, #17181c 75%); transform: rotate(45deg) scale(0.85); border-radius: 2px; }
+.layer-chips .chip.climb-chip:not(.is-on) .climb-chip-dot { opacity: 0.35; }
+.layers.is-open .show-on-map { animation: rise 0.55s var(--spring) both; animation-delay: 0.2s; }
+
+/* The spot card: beside the spot on desktop (ClimbingLayer positions the anchor), a bottom sheet on phones. */
+.climb-anchor { position: absolute; z-index: 11; top: 0; left: 0; will-change: transform; }
+.climb-card {
+  width: 340px;
+  max-height: min(620px, var(--climb-max, 560px));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 28px;
+  background: var(--panel-tint);
+  font: 14px/1.4 var(--font);
+  text-align: left;
+  animation: inspect-in 0.55s var(--spring) both;
+}
+.climb-scroll { overflow-y: auto; overscroll-behavior: contain; padding: 10px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+.climb-head { display: flex; align-items: flex-start; gap: 12px; padding: 4px 2px 10px 4px; }
+.climb-badge {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 15px;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  background: var(--c);
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.85), 0 4px 12px -4px var(--c);
+}
+.climb-badge--ferrata { border-radius: 12px; transform: rotate(45deg) scale(0.86); }
+.climb-badge--ferrata .msr { transform: rotate(-45deg); }
+.climb-titles { flex: 1; min-width: 0; padding-top: 1px; }
+.climb-kind { display: flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 500; color: var(--muted); }
+.climb-country { padding: 1px 6px; border-radius: 6px; font-size: 11px; font-weight: 700; color: var(--primary); background: var(--tonal); }
+.climb-title { margin: 2px 0 0; font-size: 20px; font-weight: 500; line-height: 1.2; overflow-wrap: anywhere; }
+.climb-alt { margin-top: 3px; font-size: 13.5px; color: var(--muted); overflow-wrap: anywhere; }
+.climb-close { flex: none; margin: -2px -2px 0 0; }
+
+.climb-stats { display: flex; gap: 6px; margin: 0 0 8px; }
+.climb-stats > div { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 1px; padding: 8px 12px; border-radius: 16px; background: var(--hover); box-shadow: inset 0 0 0 1px var(--line); }
+.climb-stats > .climb-grade { flex-grow: 1.6; background: var(--tonal); }
+.climb-stats strong { font-size: 19px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.climb-grade strong { color: var(--primary); }
+.climb-grade.is-empty strong { color: var(--muted); }
+.climb-stats span { font-size: 12px; color: var(--muted); }
+.climb-scale { font-size: 11px !important; font-weight: 600; letter-spacing: 0.02em; }
+
+.climb-photo { position: relative; display: block; margin: 0 0 6px; border-radius: 18px; overflow: hidden; background: var(--hover); aspect-ratio: 16 / 10; }
+.climb-photo img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.6s var(--spring); }
+.climb-photo:hover img { transform: scale(1.03); }
+.climb-photo-credit {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  width: fit-content;
+  max-width: calc(100% - 16px);
+  padding: 2px 8px;
+  border-radius: 8px;
+  font-size: 11px;
+  color: #fff;
+  background: rgba(10, 12, 18, 0.62);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.climb-photo.is-loading { animation: shimmer-o 1.2s ease-in-out infinite alternate; }
+
+.climb-info { padding: 0; }
+.climb-info li { gap: 14px; padding: 9px 10px; border-radius: 14px; font-size: 13.5px; }
+.climb-info li > .msr { font-size: 20px; }
+.climb-info small { color: var(--muted); }
+.climb-url { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.climb-section-list { display: flex; flex-direction: column; gap: 3px; margin-top: 5px; }
+.climb-section-list > span { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 12.5px; color: var(--muted); }
+.climb-section-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.climb-section-grade { flex: none; font-weight: 700; color: var(--fg); font-variant-numeric: tabular-nums; }
+.climb-more { font-size: 12px; color: var(--muted); }
+
+.climb-links { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 2px 2px; }
+.climb-links .chip { height: 32px; padding: 0 12px 0 9px; font-size: 13px; color: inherit; text-decoration: none; }
+.climb-links .climb-av { color: var(--primary); background: var(--tonal); box-shadow: none; }
+
+.climb-save {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 44px;
+  margin-top: 10px;
+  border-radius: var(--r-pill);
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--on-primary);
+  background: var(--primary);
+  box-shadow: 0 6px 16px -8px var(--primary);
+  transition: background 0.3s, color 0.3s, transform 0.4s var(--spring-bouncy), border-radius 0.5s var(--spring-bouncy);
+}
+.climb-save:active { transform: scale(0.97); transition-duration: 0.12s; }
+.climb-save:disabled { opacity: 0.6; cursor: default; }
+.climb-save.is-saved { color: var(--on-primary-c); background: var(--primary-c); box-shadow: none; border-radius: 16px; }
+.climb-save.is-saved .msr { animation: pop 0.6s var(--spring-bouncy); }
+.climb-save small { font-weight: 500; opacity: 0.75; }
+.climb-save small::before { content: '· '; }
+.climb-save:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+.climb-foot { margin: 10px 4px 2px; font-size: 11.5px; line-height: 1.45; color: var(--muted); }
+.climb-foot a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+
+@media (max-width: 760px) {
+  /* The popover opens upwards from the bottom pill: keep it on screen, scrolling if it must. */
+  .top-actions .layers:has(.show-on-map) { max-height: calc(100dvh - 150px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+  .climb-card.is-sheet {
+    position: absolute;
+    z-index: 30;
+    left: var(--gap);
+    right: var(--gap);
+    bottom: var(--gap);
+    width: auto;
+    max-height: 60vh;
+    animation: inspect-sheet-in 0.6s var(--spring) both;
+  }
+}
+/* Hidden pins (chip filter, Show on map): Mapbox writes an inline `opacity` on every marker, which beat the plain
+   `.pin.is-filtered` rule, so filtered pins stayed visible. */
+.mapboxgl-marker.pin.is-filtered { opacity: 0 !important; }

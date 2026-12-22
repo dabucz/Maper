@@ -5,3 +5,6 @@ dist
 .DS_Store
 *.log
 .wrangler
+
+# Browser test screenshots
+e2e/shots/

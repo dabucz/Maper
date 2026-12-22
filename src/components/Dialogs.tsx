@@ -6,13 +6,13 @@ import type { Owner, Place } from '../places'
 import { CATEGORIES, PIN_COLORS, categoryFor, formatCoords } from '../places'
 
 /** Keeps the last non-null value so a closing dialog still has content during its exit animation. */
-function useLast<T>(value: T | null | undefined): T | null {
+export function useLast<T>(value: T | null | undefined): T | null {
   const last = useRef<T | null>(null)
   if (value != null) last.current = value
   return last.current
 }
 
-function Dialog({ open, title, icon, onClose, children }: { open: boolean; title: ReactNode; icon?: string; onClose: () => void; children: ReactNode }) {
+export function Dialog({ open, title, icon, onClose, children }: { open: boolean; title: ReactNode; icon?: string; onClose: () => void; children: ReactNode }) {
   return (
     <div className={`dialog-scrim ${open ? 'is-open' : ''}`} onPointerDown={(e) => e.target === e.currentTarget && onClose()} inert={!open}>
       <Glass className="dialog" bezel={24} refraction={50} blur={18} role="dialog" aria-modal="true" aria-hidden={!open}>
@@ -29,7 +29,7 @@ function Dialog({ open, title, icon, onClose, children }: { open: boolean; title
   )
 }
 
-const friendly = (err: string) =>
+export const friendly = (err: string) =>
   err.includes('violates check constraint') ? 'Some of that isn’t valid (check the name and length).' : err
 
 // ───────────────────────── Add / edit a place ─────────────────────────
@@ -161,7 +161,7 @@ export function PlaceEditor({
 // ───────────────────────── Sharing ─────────────────────────
 
 /** "Share with" input plus the people it's already shared with, each with an unshare button. */
-function ShareWith({ people, onShare, onUnshare, what }: { people: Owner[]; onShare: (handle: string) => Promise<string | null>; onUnshare: (u: Owner) => void; what: string }) {
+export function ShareWith({ people, onShare, onUnshare, what }: { people: Owner[]; onShare: (handle: string) => Promise<string | null>; onUnshare: (u: Owner) => void; what: string }) {
   const [handle, setHandle] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -288,6 +288,7 @@ export function ListPicker({ open, placeId, account, onClose, onToast }: { open:
 
   return (
     <Dialog open={open} title={<>Save “{p.name}” to…</>} icon="bookmark_add" onClose={onClose}>
+      {mine.length > 0 && <div className="field-label">Your lists</div>}
       <ul className="checks">
         {mine.map((l) => {
           const on = l.placeIds.includes(p.id)
@@ -311,13 +312,16 @@ export function ListPicker({ open, placeId, account, onClose, onToast }: { open:
         })}
       </ul>
       {mine.length === 0 && <p className="menu-note">No lists yet. Create one:</p>}
-      <form className="inline-form row" onSubmit={create}>
-        <label className="field grow">
-          <Icon name="add" />
-          <input maxLength={60} placeholder="New list" value={name} onChange={(e) => setName(e.target.value)} />
-        </label>
-        <button className="btn btn--filled" disabled={!name.trim()}>Create</button>
-      </form>
+      <div className={mine.length ? 'picker-new' : undefined}>
+        {mine.length > 0 && <div className="field-label">New list</div>}
+        <form className="inline-form row" onSubmit={create}>
+          <label className="field grow">
+            <Icon name="add" />
+            <input maxLength={60} placeholder="List name" value={name} onChange={(e) => setName(e.target.value)} />
+          </label>
+          <button className="btn btn--filled" disabled={!name.trim()}>Create</button>
+        </form>
+      </div>
     </Dialog>
   )
 }

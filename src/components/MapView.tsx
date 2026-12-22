@@ -5,6 +5,7 @@ import { TOKEN, cameraFor, distanceKm, zoomForRange, type Camera, type Place } f
 import type { MapLight, MapType, SatLayers } from '../App'
 import { installGestures } from '../mapGestures'
 import { isMeasuring } from '../measure'
+import { isInspecting } from '../inspect'
 import { googleStyle } from '../googleTiles'
 
 mapboxgl.accessToken = TOKEN
@@ -192,8 +193,8 @@ export default function MapView({ places, placesReady, overviewKey, selected, dr
     })
 
     map.on('click', (e) => {
-      // While measuring, clicks are points for the measure tool (and must not close the open place).
-      if (isMeasuring(map) || (e.originalEvent.target as HTMLElement).closest('.pin')) return
+      // While measuring or inspecting, clicks belong to that tool (and must not close the open place).
+      if (isMeasuring(map) || isInspecting(map) || (e.originalEvent.target as HTMLElement).closest('.pin')) return
       handlers.current.onSelect(null)
     })
 
@@ -208,7 +209,7 @@ export default function MapView({ places, placesReady, overviewKey, selected, dr
       })
     }
     map.on('contextmenu', (e) => {
-      if (isMeasuring(map) || (e.originalEvent.target as HTMLElement).closest('.pin')) return
+      if (isMeasuring(map) || isInspecting(map) || (e.originalEvent.target as HTMLElement).closest('.pin')) return
       e.preventDefault()
       addAt(e.lngLat)
     })
@@ -216,7 +217,7 @@ export default function MapView({ places, placesReady, overviewKey, selected, dr
     const cancelPress = () => window.clearTimeout(press)
     map.on('touchstart', (e) => {
       cancelPress()
-      if (isMeasuring(map) || e.points.length !== 1 || (e.originalEvent.target as HTMLElement).closest('.pin')) return
+      if (isMeasuring(map) || isInspecting(map) || e.points.length !== 1 || (e.originalEvent.target as HTMLElement).closest('.pin')) return
       press = window.setTimeout(() => addAt(e.lngLat), 550)
     })
     map.on('touchend', cancelPress)
@@ -288,10 +289,10 @@ export default function MapView({ places, placesReady, overviewKey, selected, dr
       old?.marker.remove()
       const el = buildPin(place)
       el.style.setProperty('--delay', first ? `${2600 + i * 70}ms` : '0ms')
-      // While measuring, a pin click goes on to the map, where the measure tool adds a point at this place.
+      // While measuring or inspecting, a pin click goes on to the map, where the tool uses this place's spot.
       el.dataset.lngLat = place.lngLat.join(',')
       el.addEventListener('click', (e) => {
-        if (isMeasuring(map)) return
+        if (isMeasuring(map) || isInspecting(map)) return
         e.stopPropagation()
         const fresh = placesRef.current.find((p) => p.id === place.id)
         if (fresh) handlers.current.onSelect(fresh)
